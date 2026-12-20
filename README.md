@@ -47,15 +47,17 @@ tools/
 
 ## Build & Download APK
 
-Every push to `main` runs unit tests and builds both Debug and R8-shrunk signed Release APKs via GitHub Actions.
+Download the latest signed APK directly (no zip extraction needed) from the [**GitHub Releases**](https://github.com/smolkat/bossdex-android/releases/latest) tab!
+
+Every push to `main` also runs unit tests and builds both Debug and R8-shrunk signed Release APKs via GitHub Actions:
 
 ```bash
 gh run download <RUN_ID> -R smolkat/bossdex-android -n BossDex-release-apk
 ```
 
-Tagged release:
+Tagged release (auto-publishes APKs to the Releases tab):
 ```bash
-git tag v1.0.0 && git push --tags
+git tag v1.1.0 && git push --tags
 ```
 
 ## Testing & Verification

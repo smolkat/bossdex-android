@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -102,3 +102,19 @@ jobs:
           name: unit-test-report
           path: app/build/reports/tests/testDebugUnitTest/
           retention-days: 14
+
+      - name: Update rolling latest GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: latest
+          name: BossDex Latest Build (main)
+          prerelease: true
+          make_latest: "false"
+          body: |
+            Automated rolling build from `main` (${{ github.sha }}).
+            Download `BossDex-release.apk` directly below for one-tap install.
+          files: |
+            dist/BossDex-release.apk
+            dist/BossDex-debug.apk
+            dist/SHA256SUMS.txt

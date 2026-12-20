@@ -47,20 +47,26 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      - name: Build R8-shrunk Release APK
+      - name: Build Debug & R8-shrunk Release APKs
         env:
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --stacktrace
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
 
-      - name: Package release assets
+      - name: Package & verify release assets
         run: |
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
           mkdir -p release-dist
-          cp app/build/outputs/apk/release/app-release.apk "release-dist/BossDex-${TAG}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "release-dist/BossDex-${TAG}-release.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "release-dist/BossDex-${TAG}-debug.apk"
           (cd release-dist && sha256sum *.apk > SHA256SUMS.txt)
           ls -lh release-dist/
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            echo "=== Release APK signing certificate ==="
+            "$APKSIGNER" verify --print-certs "release-dist/BossDex-${TAG}-release.apk"
+          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
@@ -68,6 +74,7 @@ jobs:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: BossDex ${{ github.event.inputs.tag || github.ref_name }}
           generate_release_notes: true
+          make_latest: "true"
           files: |
             release-dist/*.apk
             release-dist/SHA256SUMS.txt
