@@ -19,6 +19,11 @@ Ultra-lightweight, zero-runtime-dependency native Android companion app for Old 
   - In-app **Update GE Prices** syncs live Grand Exchange prices from `prices.runescape.wiki`.
   - In-app **Update Boss Data** downloads refreshed datasets directly from GitHub.
   - Manual GitHub Actions workflow `.github/workflows/update-data.yml` refreshes the dataset from the Wiki on demand.
+- **Money Making, Uniques, Pets & Drops (v1.1.0)**:
+  - **Top GP/hr** filter/sort on the `Bosses` tab with live `GP/hr` badges on boss cards.
+  - Per-boss **Money Making** section pulled from OSRS Wiki `Money making guide` pages showing GP/hr, net GP/kill, kills/hr, loot/kill, supply cost/kill, alternative methods, and direct Wiki Money Guide links.
+  - **Boss Pet** card with exact drop rate and tap-to-track **Obtained** toggle.
+  - Tabbed **Drops & Uniques** (`Uniques`, `Valuable`, `Related`) showing drop rates, live GE prices, calculated **EV/kill** (dynamically updated when syncing live GE prices!), and tap-to-log **Collection Log** tracking (rolled up in `Profile`).
 - **Dynamic Themes & Accents**: System, Dark, AMOLED, and Light modes with Gold, Emerald, Arcane, Ember, and Zamorak accents.
 
 ## Data Source Snapshot

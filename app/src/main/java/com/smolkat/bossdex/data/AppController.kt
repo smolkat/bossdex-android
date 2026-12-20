@@ -41,6 +41,12 @@ class AppController(private val context: Context) {
     var completedQuests: MutableSet<String> = store.loadCompletedQuests()
         private set
 
+    var obtainedPets: MutableSet<String> = store.loadObtainedPets()
+        private set
+
+    var loggedDrops: MutableSet<String> = store.loadLoggedDrops()
+        private set
+
     var slotOverrides: MutableMap<String, MutableMap<EquipSlot, Int>> = store.loadSlotOverrides()
         private set
 
@@ -230,6 +236,28 @@ class AppController(private val context: Context) {
 
     fun isQuestCompleted(questName: String): Boolean =
         completedQuests.any { it.equals(questName, ignoreCase = true) }
+
+    fun togglePetObtained(bossId: String) {
+        if (!obtainedPets.add(bossId)) {
+            obtainedPets.remove(bossId)
+        }
+        store.saveObtainedPets(obtainedPets)
+        notifyChanged()
+    }
+
+    fun isPetObtained(bossId: String): Boolean = bossId in obtainedPets
+
+    fun toggleDropLogged(bossId: String, itemName: String) {
+        val key = "$bossId|${itemName.lowercase()}"
+        if (!loggedDrops.add(key)) {
+            loggedDrops.remove(key)
+        }
+        store.saveLoggedDrops(loggedDrops)
+        notifyChanged()
+    }
+
+    fun isDropLogged(bossId: String, itemName: String): Boolean =
+        "$bossId|${itemName.lowercase()}" in loggedDrops
 
     fun importHiscores(rsn: String, mode: GameMode) {
         if (isBusyHiscores) return

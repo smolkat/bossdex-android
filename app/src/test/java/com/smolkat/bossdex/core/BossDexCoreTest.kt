@@ -160,4 +160,58 @@ class BossDexCoreTest {
         assertEquals("Rune crossbow", overridden.selections[EquipSlot.WEAPON]?.selected?.item?.name)
         assertTrue(overridden.selections[EquipSlot.WEAPON]!!.locked)
     }
+
+    @Test
+    fun dropsEvAndLivePriceOverridesPropagateToBossDrops() {
+        val db = sampleDb()
+        val skeletal = BossDrop(
+            name = "Skeletal visage",
+            kind = DropKind.UNIQUE,
+            rarity = "1/5,000",
+            qty = "1",
+            geId = 22006,
+            price = 20_000_000L,
+            tradeable = true,
+            evMultiplier = 1.0 / 5000.0
+        )
+        val bones = BossDrop(
+            name = "Superior dragon bones",
+            kind = DropKind.VALUABLE,
+            rarity = "Always",
+            qty = "2",
+            geId = 22124,
+            price = 10_000L,
+            tradeable = true,
+            evMultiplier = 2.0
+        )
+        val jar = BossDrop(
+            name = "Jar of decay",
+            kind = DropKind.RELATED,
+            rarity = "1/3,000",
+            qty = "1",
+            geId = 22106,
+            price = 50_000L,
+            tradeable = true,
+            evMultiplier = 1.0 / 3000.0
+        )
+        val vork = db.bossById("vorkath")!!.copy(
+            moneyMaking = MoneyMakingInfo("DHCB", "Money making guide/Killing Vorkath", 3_600_000L, 30.0, 120_000L, 145_000L, 25_000L),
+            pet = BossPet("Vorki", "1/3,000"),
+            drops = listOf(skeletal, bones, jar)
+        )
+        val enrichedDb = db.copy(bosses = listOf(vork))
+
+        assertEquals(3_600_000L, vork.gpPerHour)
+        assertEquals(1, vork.uniqueDrops.size)
+        assertEquals(1, vork.valuableDrops.size)
+        assertEquals(1, vork.relatedDrops.size)
+        assertEquals(4_000L, skeletal.evPerKill)
+        assertEquals(20_000L, bones.evPerKill)
+
+        // Live GE price update changes both item price AND drop EV/kill!
+        val liveDb = enrichedDb.withPriceOverrides(mapOf(22006 to 25_000_000L, 22124 to 12_000L))
+        val updatedVork = liveDb.bossById("vorkath")!!
+        assertEquals(5_000L, updatedVork.uniqueDrops.first().evPerKill)
+        assertEquals(24_000L, updatedVork.valuableDrops.first().evPerKill)
+    }
 }

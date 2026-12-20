@@ -51,6 +51,8 @@ class ProfileScreen(
             append(controller.profile.lastImportedMs).append('|')
             append(controller.completedQuests.size).append('|')
             append(controller.ownedItemIds.size).append('|')
+            append(controller.obtainedPets.size).append('|')
+            append(controller.loggedDrops.size).append('|')
             append(controller.isBusyHiscores).append('|')
             append(controller.isBusyPrices).append('|')
             append(controller.isBusyDataset).append('|')
@@ -81,6 +83,9 @@ class ProfileScreen(
 
         // 3. Owned Gear Bank Manager Card
         content.addView(buildOwnedBankCard(palette), bottomMarginDp(12f))
+
+        // 3.5 Collection Log & Pets Summary Card
+        content.addView(buildCollectionSummaryCard(palette), bottomMarginDp(12f))
 
         // 4. Data Source & Live Updates Card
         content.addView(buildDataSyncCard(palette), bottomMarginDp(12f))
@@ -234,6 +239,35 @@ class ProfileScreen(
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = UiTheme.dp(context, 10f)
         })
+        return card
+    }
+
+    private fun buildCollectionSummaryCard(palette: Palette): LinearLayout {
+        val card = UiTheme.card(context, palette, padDp = 14f)
+        val totalPets = controller.db.bosses.count { it.pet != null }
+        val gotPets = controller.db.bosses.count { it.pet != null && controller.isPetObtained(it.id) }
+        val totalUniques = controller.db.bosses.sumOf { it.uniqueDrops.size }
+        val gotUniques = controller.db.bosses.sumOf { b ->
+            b.uniqueDrops.count { controller.isDropLogged(b.id, it.name) }
+        }
+        card.addView(UiTheme.label(context, "Collection Log & Pets", 16f, palette.textPrimary, bold = true))
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, UiTheme.dp(context, 10f), 0, 0)
+        }
+        fun statBox(label: String, value: String, color: Int): LinearLayout = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = UiTheme.roundedBg(palette.surfaceAlt, UiTheme.dp(context, 10f).toFloat())
+            setPadding(UiTheme.dp(context, 8f), UiTheme.dp(context, 9f), UiTheme.dp(context, 8f), UiTheme.dp(context, 9f))
+            addView(UiTheme.label(context, value, 16f, color, bold = true, tabular = true))
+            addView(UiTheme.label(context, label, 10f, palette.textMuted, bold = true))
+        }
+        row.addView(statBox("PETS OBTAINED", "$gotPets / $totalPets", palette.accent), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            rightMargin = UiTheme.dp(context, 8f)
+        })
+        row.addView(statBox("UNIQUES LOGGED", "$gotUniques / $totalUniques", palette.good), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        card.addView(row)
         return card
     }
 

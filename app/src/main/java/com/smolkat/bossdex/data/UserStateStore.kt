@@ -143,6 +143,35 @@ class UserStateStore(context: Context) {
         prefs.edit().putString("completed_quests", arr.toString()).apply()
     }
 
+    fun loadObtainedPets(): MutableSet<String> = loadStringSet("obtained_pets")
+
+    fun saveObtainedPets(pets: Set<String>) = saveStringSet("obtained_pets", pets)
+
+    fun loadLoggedDrops(): MutableSet<String> = loadStringSet("logged_drops")
+
+    fun saveLoggedDrops(drops: Set<String>) = saveStringSet("logged_drops", drops)
+
+    private fun loadStringSet(key: String): MutableSet<String> {
+        val raw = prefs.getString(key, null) ?: return mutableSetOf()
+        return try {
+            val arr = JSONArray(raw)
+            val out = mutableSetOf<String>()
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i, "")
+                if (s.isNotEmpty()) out.add(s)
+            }
+            out
+        } catch (_: Exception) {
+            mutableSetOf()
+        }
+    }
+
+    private fun saveStringSet(key: String, values: Set<String>) {
+        val arr = JSONArray()
+        for (v in values) arr.put(v)
+        prefs.edit().putString(key, arr.toString()).apply()
+    }
+
     fun loadSlotOverrides(): MutableMap<String, MutableMap<EquipSlot, Int>> {
         val raw = prefs.getString("slot_overrides", null) ?: return mutableMapOf()
         return try {

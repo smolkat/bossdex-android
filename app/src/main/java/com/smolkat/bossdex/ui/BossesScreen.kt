@@ -23,8 +23,8 @@ class BossesScreen(
     private val onGoImport: () -> Unit
 ) {
     private enum class Filter(val label: String) {
-        ALL("All"), READY("Ready"), DOABLE("Doable"), LOCKED("Locked"),
-        SLAYER("Slayer"), SOLO("Solo"), RAIDS("Raids"), WILDY("Wildy")
+        ALL("All"), PROFIT("Top GP/hr"), READY("Ready"), DOABLE("Doable"),
+        LOCKED("Locked"), SLAYER("Slayer"), SOLO("Solo"), RAIDS("Raids"), WILDY("Wildy")
     }
 
     val root: LinearLayout = LinearLayout(context).apply {
@@ -53,6 +53,8 @@ class BossesScreen(
             append(controller.profile.combatLevel).append('|')
             append(controller.profile.totalBossKc).append('|')
             append(controller.completedQuests.size).append('|')
+            append(controller.obtainedPets.size).append('|')
+            append(controller.lastPriceSyncMs).append('|')
             append(activeFilter.name).append('|')
             append(query).append('|')
             append(palette.bg).append('|').append(palette.accent)
@@ -198,10 +200,11 @@ class BossesScreen(
         }
 
         val q = query.lowercase()
-        val filtered = controller.evaluations().filter { ev ->
+        val baseFiltered = controller.evaluations().filter { ev ->
             val b = ev.boss
             val passFilter = when (activeFilter) {
                 Filter.ALL -> true
+                Filter.PROFIT -> b.gpPerHour > 0L
                 Filter.READY -> ev.status == ReadinessStatus.READY
                 Filter.DOABLE -> ev.status == ReadinessStatus.DOABLE || ev.status == ReadinessStatus.STRETCH
                 Filter.LOCKED -> ev.status == ReadinessStatus.LOCKED
@@ -216,11 +219,22 @@ class BossesScreen(
                 b.location.lowercase().contains(q) ||
                 b.weaknesses.any { it.lowercase().contains(q) } ||
                 b.quests.any { it.lowercase().contains(q) } ||
-                b.attributes.any { it.lowercase().contains(q) }
+                b.attributes.any { it.lowercase().contains(q) } ||
+                (b.pet?.name?.lowercase()?.contains(q) == true) ||
+                b.drops.any { it.name.lowercase().contains(q) }
             passFilter && passQuery
         }
+        val filtered = if (activeFilter == Filter.PROFIT) {
+            baseFiltered.sortedByDescending { it.boss.gpPerHour }
+        } else {
+            baseFiltered
+        }
 
-        val modeHint = if (controller.profile.isImported) "ranked for your stats" else "progression order"
+        val modeHint = when {
+            activeFilter == Filter.PROFIT -> "sorted by Wiki GP/hr"
+            controller.profile.isImported -> "ranked for your stats"
+            else -> "progression order"
+        }
         countLabel.text = "${filtered.size} bosses • $modeHint"
 
         if (filtered.isEmpty()) {
@@ -320,16 +334,17 @@ class BossesScreen(
             }
         )
 
-        // Row 4: Compact tags (weaknesses, slayer, quest count, style)
+        // Row 4: Compact tags (GP/hr, slayer, quest, weakness)
         val tagRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, UiTheme.dp(context, 8f), 0, 0)
         }
         val tags = mutableListOf<Pair<String, Int>>()
+        if (b.gpPerHour > 0L) tags.add("${CombatCalc.formatGp(b.gpPerHour).replace(" gp", "")}/hr" to palette.good)
         if (b.slayerReq > 0) tags.add("Slayer ${b.slayerReq}" to palette.warn)
         if (b.quests.isNotEmpty()) {
             val done = ev.questChecks.all { it.completed }
-            tags.add((if (done) "✓ " else "Q: ") + b.quests.first().take(18) to if (done) palette.good else palette.info)
+            tags.add((if (done) "✓ " else "Q: ") + b.quests.first().take(16) to if (done) palette.good else palette.info)
         }
         b.weaknesses.take(2).forEach { w ->
             tags.add(w to palette.textSecondary)
@@ -340,6 +355,7 @@ class BossesScreen(
         tags.take(3).forEachIndexed { idx, (label, col) ->
             val bg = if (col == palette.textSecondary) palette.surfaceAlt else UiTheme.withAlpha(col, 26)
             val t = UiTheme.badge(context, label, col, bg, sizeSp = 10.5f)
+            t.fontFeatureSettings = "tnum"
             val tLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             if (idx > 0) tLp.leftMargin = UiTheme.dp(context, 6f)
             tagRow.addView(t, tLp)

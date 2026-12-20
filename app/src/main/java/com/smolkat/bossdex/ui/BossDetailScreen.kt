@@ -10,7 +10,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
 import com.smolkat.bossdex.R
+import com.smolkat.bossdex.core.BossData
+import com.smolkat.bossdex.core.BossDrop
 import com.smolkat.bossdex.core.CombatCalc
+import com.smolkat.bossdex.core.DropKind
 import com.smolkat.bossdex.core.ReadinessStatus
 import com.smolkat.bossdex.data.AppController
 
@@ -29,9 +32,11 @@ class BossDetailScreen(
     }
 
     private var bossId: String = ""
+    private var activeDropTab: DropKind = DropKind.UNIQUE
 
     fun show(id: String, palette: Palette) {
         bossId = id
+        activeDropTab = DropKind.UNIQUE
         render(palette)
     }
 
@@ -308,6 +313,120 @@ class BossDetailScreen(
             bottomMargin = UiTheme.dp(context, 12f)
         })
 
+        // 3.5 Money Making Section
+        boss.moneyMaking?.let { mm ->
+            val mmCard = UiTheme.card(context, palette, padDp = 14f).apply {
+                background = UiTheme.roundedBg(
+                    UiTheme.withAlpha(palette.good, 16),
+                    UiTheme.dp(context, 16f).toFloat(),
+                    UiTheme.withAlpha(palette.good, 85),
+                    UiTheme.dp(context, 1f).coerceAtLeast(1)
+                )
+            }
+            val mmTop = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val mmLeft = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            mmLeft.addView(UiTheme.label(context, "MONEY MAKING", 10f, palette.good, bold = true))
+            mmLeft.addView(UiTheme.label(context, "${CombatCalc.formatGp(mm.gpHr)} / hr", 21f, palette.good, bold = true, tabular = true))
+            mmLeft.addView(UiTheme.label(context, "Method: ${mm.method}", 12f, palette.textSecondary))
+            mmTop.addView(mmLeft, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            mmTop.addView(UiTheme.chip(context, "Wiki Guide", false, palette, 11.5f, 11f, 6f) { openUrl(mm.wikiUrl) })
+            mmCard.addView(mmTop)
+
+            val mmGrid = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, UiTheme.dp(context, 10f), 0, 0)
+            }
+            val mmStats = listOf(
+                "NET/KILL" to (if (mm.gpKill > 0) CombatCalc.formatGp(mm.gpKill) else "—"),
+                "KILLS/HR" to (if (mm.kph > 0.0) formatKph(mm.kph) else "—"),
+                "LOOT/KILL" to (if (mm.outKill > 0) CombatCalc.formatGp(mm.outKill) else "—"),
+                "COST/KILL" to (if (mm.inKill > 0) CombatCalc.formatGp(mm.inKill) else "—")
+            )
+            mmStats.forEachIndexed { idx, (lbl, v) ->
+                val cell = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = UiTheme.roundedBg(palette.surface, UiTheme.dp(context, 9f).toFloat())
+                    setPadding(UiTheme.dp(context, 4f), UiTheme.dp(context, 7f), UiTheme.dp(context, 4f), UiTheme.dp(context, 7f))
+                }
+                cell.addView(UiTheme.label(context, v.replace(" gp", ""), 12f, palette.textPrimary, bold = true, tabular = true, maxLines = 1))
+                cell.addView(UiTheme.label(context, lbl, 8.5f, palette.textMuted, bold = true, maxLines = 1))
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                if (idx > 0) lp.leftMargin = UiTheme.dp(context, 5f)
+                mmGrid.addView(cell, lp)
+            }
+            mmCard.addView(mmGrid)
+
+            if (mm.alts.isNotEmpty()) {
+                mmCard.addView(UiTheme.label(context, "OTHER METHODS", 9.5f, palette.textMuted, bold = true).apply {
+                    setPadding(0, UiTheme.dp(context, 10f), 0, UiTheme.dp(context, 3f))
+                })
+                mm.alts.forEach { alt ->
+                    val ar = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, UiTheme.dp(context, 3f), 0, UiTheme.dp(context, 3f))
+                        setOnClickListener { openUrl(alt.wikiUrl) }
+                    }
+                    ar.addView(UiTheme.label(context, alt.method, 12.5f, palette.textSecondary, maxLines = 1), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    val kphTxt = if (alt.kph > 0.0) "${formatKph(alt.kph)}/hr • " else ""
+                    ar.addView(UiTheme.label(context, "$kphTxt${CombatCalc.formatGp(alt.gpHr)}/hr", 12f, palette.good, bold = true, tabular = true))
+                    mmCard.addView(ar)
+                }
+            }
+            col.addView(mmCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiTheme.dp(context, 12f)
+            })
+        }
+
+        // 3.6 Boss Pet Card
+        boss.pet?.let { pet ->
+            val owned = controller.isPetObtained(boss.id)
+            val petCard = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = UiTheme.rippleBg(
+                    if (owned) UiTheme.withAlpha(palette.good, 24) else palette.surface,
+                    UiTheme.withAlpha(palette.accent, 44),
+                    UiTheme.dp(context, 16f).toFloat(),
+                    if (owned) palette.good else palette.border,
+                    UiTheme.dp(context, 1f).coerceAtLeast(1)
+                )
+                setPadding(UiTheme.dp(context, 14f), UiTheme.dp(context, 12f), UiTheme.dp(context, 14f), UiTheme.dp(context, 12f))
+                UiTheme.attachPressScale(this)
+                setOnClickListener {
+                    controller.togglePetObtained(boss.id)
+                    render(palette)
+                }
+            }
+            val pl = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            pl.addView(UiTheme.label(context, "BOSS PET • ${pet.rate}", 10f, if (owned) palette.good else palette.accent, bold = true))
+            pl.addView(UiTheme.label(context, pet.name, 16f, palette.textPrimary, bold = true))
+            petCard.addView(pl, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            petCard.addView(
+                UiTheme.badge(
+                    context,
+                    if (owned) "✓ Obtained" else "Log Pet",
+                    if (owned) palette.good else palette.textSecondary,
+                    if (owned) UiTheme.withAlpha(palette.good, 34) else palette.surfaceAlt,
+                    11f
+                )
+            )
+            col.addView(petCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiTheme.dp(context, 12f)
+            })
+        }
+
+        // 3.7 Uniques, Valuable & Related Drops Card
+        if (boss.drops.isNotEmpty()) {
+            col.addView(buildDropsCard(boss, palette), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiTheme.dp(context, 12f)
+            })
+        }
+
         // 4. Weaknesses, Mechanics & Strategy Card
         val stratCard = UiTheme.card(context, palette, padDp = 14f)
         stratCard.addView(UiTheme.label(context, "Weaknesses & Fight Overview", 15.5f, palette.textPrimary, bold = true))
@@ -354,6 +473,132 @@ class BossDetailScreen(
         }
 
         col.addView(stratCard)
+    }
+
+    private fun buildDropsCard(boss: BossData, palette: Palette): LinearLayout {
+        val card = UiTheme.card(context, palette, padDp = 14f)
+        val uniques = boss.uniqueDrops
+        val valuables = boss.valuableDrops
+        val related = boss.relatedDrops
+
+        // Auto-select a non-empty tab if active tab has no items
+        val tabItems = mapOf(
+            DropKind.UNIQUE to uniques,
+            DropKind.VALUABLE to valuables,
+            DropKind.RELATED to related
+        )
+        if ((tabItems[activeDropTab] ?: emptyList()).isEmpty()) {
+            activeDropTab = tabItems.entries.firstOrNull { it.value.isNotEmpty() }?.key ?: DropKind.UNIQUE
+        }
+
+        val loggedUniques = uniques.count { controller.isDropLogged(boss.id, it.name) }
+        val topRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        topRow.addView(
+            UiTheme.label(context, "Drops & Uniques", 15.5f, palette.textPrimary, bold = true),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        if (uniques.isNotEmpty()) {
+            topRow.addView(
+                UiTheme.badge(
+                    context,
+                    "$loggedUniques/${uniques.size} uniques",
+                    if (loggedUniques == uniques.size) palette.good else palette.accent,
+                    palette.surfaceAlt,
+                    10.5f
+                ).apply { fontFeatureSettings = "tnum" }
+            )
+        }
+        card.addView(topRow)
+
+        val chipRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, UiTheme.dp(context, 10f), 0, UiTheme.dp(context, 8f))
+        }
+        listOf(DropKind.UNIQUE, DropKind.VALUABLE, DropKind.RELATED).forEachIndexed { idx, kind ->
+            val count = tabItems[kind]?.size ?: 0
+            if (count == 0) return@forEachIndexed
+            val chip = UiTheme.chip(
+                context,
+                "${kind.label} ($count)",
+                activeDropTab == kind,
+                palette,
+                sizeSp = 11.5f, padH = 11f, padV = 5f
+            ) {
+                activeDropTab = kind
+                render(palette)
+            }
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            if (chipRow.childCount > 0) lp.leftMargin = UiTheme.dp(context, 7f)
+            chipRow.addView(chip, lp)
+        }
+        card.addView(chipRow)
+
+        val activeList: List<BossDrop> = tabItems[activeDropTab] ?: emptyList()
+        if (activeDropTab == DropKind.UNIQUE || activeDropTab == DropKind.RELATED) {
+            card.addView(UiTheme.label(context, "Tap any row to log in your collection", 11f, palette.textMuted).apply {
+                setPadding(0, 0, 0, UiTheme.dp(context, 4f))
+            })
+        }
+
+        for (drop in activeList) {
+            val logged = controller.isDropLogged(boss.id, drop.name)
+            val isLoggable = drop.kind == DropKind.UNIQUE || drop.kind == DropKind.RELATED
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = UiTheme.rippleBg(
+                    if (logged && isLoggable) UiTheme.withAlpha(palette.good, 22) else palette.surfaceAlt,
+                    UiTheme.withAlpha(palette.accent, 38),
+                    UiTheme.dp(context, 10f).toFloat()
+                )
+                setPadding(UiTheme.dp(context, 10f), UiTheme.dp(context, 8f), UiTheme.dp(context, 10f), UiTheme.dp(context, 8f))
+                if (isLoggable) {
+                    setOnClickListener {
+                        controller.toggleDropLogged(boss.id, drop.name)
+                        render(palette)
+                    }
+                }
+            }
+            val left = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            val titlePrefix = if (isLoggable && logged) "✓ " else ""
+            left.addView(
+                UiTheme.label(
+                    context,
+                    titlePrefix + drop.name,
+                    13f,
+                    if (logged && isLoggable) palette.good else palette.textPrimary,
+                    bold = drop.kind == DropKind.UNIQUE || logged,
+                    maxLines = 1
+                )
+            )
+            val subParts = mutableListOf(drop.rarity)
+            if (drop.qty.isNotEmpty() && drop.qty != "1") subParts.add("qty ${drop.qty}")
+            val ev = drop.evPerKill
+            if (ev >= 500L) subParts.add("~${CombatCalc.formatGp(ev)}/kill")
+            left.addView(UiTheme.label(context, subParts.joinToString(" • "), 11f, palette.textMuted, tabular = true, maxLines = 1))
+            row.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+            val priceText = when {
+                drop.price > 0L -> CombatCalc.formatGp(drop.price).replace(" gp", "")
+                !drop.tradeable -> "Untrade"
+                else -> "—"
+            }
+            val pColor = if (drop.price >= 1_000_000L) palette.accent else if (drop.price > 0L) palette.textPrimary else palette.textMuted
+            row.addView(UiTheme.label(context, priceText, 12.5f, pColor, bold = drop.price >= 1_000_000L, tabular = true))
+
+            card.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiTheme.dp(context, 5f)
+            })
+        }
+        return card
+    }
+
+    private fun formatKph(kph: Double): String {
+        val rounded = kotlin.math.round(kph * 10.0).toLong()
+        return if (rounded % 10L == 0L) "${rounded / 10L}" else "${rounded / 10L}.${rounded % 10L}"
     }
 
     private fun openUrl(url: String) {

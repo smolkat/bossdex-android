@@ -3,9 +3,14 @@ package com.smolkat.bossdex.data
 import android.content.Context
 import com.smolkat.bossdex.core.BossData
 import com.smolkat.bossdex.core.BossDatabase
+import com.smolkat.bossdex.core.BossDrop
+import com.smolkat.bossdex.core.BossPet
+import com.smolkat.bossdex.core.DropKind
 import com.smolkat.bossdex.core.EquipSlot
 import com.smolkat.bossdex.core.GearItem
 import com.smolkat.bossdex.core.GearLoadout
+import com.smolkat.bossdex.core.MoneyMakingInfo
+import com.smolkat.bossdex.core.MoneyMethod
 import com.smolkat.bossdex.core.ProgressionTier
 import com.smolkat.bossdex.core.QuestData
 import org.json.JSONArray
@@ -151,6 +156,67 @@ object BossDataStore {
                 }
             }
 
+            // Money Making info
+            val mmObj = o.optJSONObject("mm")
+            val moneyMaking = mmObj?.let { m ->
+                val altsArr = m.optJSONArray("alts")
+                val alts = mutableListOf<MoneyMethod>()
+                if (altsArr != null) {
+                    for (a in 0 until altsArr.length()) {
+                        val ao = altsArr.optJSONObject(a) ?: continue
+                        alts.add(
+                            MoneyMethod(
+                                method = ao.optString("method", "Method"),
+                                gpHr = ao.optLong("gpHr", 0L),
+                                kph = ao.optDouble("kph", 0.0),
+                                gpKill = ao.optLong("gpKill", 0L),
+                                page = ao.optString("page", "")
+                            )
+                        )
+                    }
+                }
+                MoneyMakingInfo(
+                    method = m.optString("method", "Standard"),
+                    page = m.optString("page", ""),
+                    gpHr = m.optLong("gpHr", 0L),
+                    kph = m.optDouble("kph", 0.0),
+                    gpKill = m.optLong("gpKill", 0L),
+                    outKill = m.optLong("outKill", 0L),
+                    inKill = m.optLong("inKill", 0L),
+                    alts = alts
+                )
+            }
+
+            // Boss Pet
+            val petObj = o.optJSONObject("pet")
+            val pet = petObj?.let { po ->
+                val pName = po.optString("n", "")
+                if (pName.isNotEmpty()) BossPet(pName, po.optString("r", "Rare")) else null
+            }
+
+            // Drops (uniques, valuable drops, related items)
+            val dropsArr = o.optJSONArray("drops")
+            val drops = mutableListOf<BossDrop>()
+            if (dropsArr != null) {
+                for (di in 0 until dropsArr.length()) {
+                    val dObj = dropsArr.optJSONObject(di) ?: continue
+                    val dn = dObj.optString("n", "")
+                    if (dn.isEmpty()) continue
+                    drops.add(
+                        BossDrop(
+                            name = dn,
+                            kind = DropKind.fromKey(dObj.optString("k", "v")),
+                            rarity = dObj.optString("r", "Varies"),
+                            qty = dObj.optString("q", "1"),
+                            geId = dObj.optInt("g", 0),
+                            price = dObj.optLong("p", 0L),
+                            tradeable = dObj.optBoolean("t", true),
+                            evMultiplier = dObj.optDouble("ev", 0.0)
+                        )
+                    )
+                }
+            }
+
             bosses.add(
                 BossData(
                     id = o.optString("id", ""),
@@ -187,7 +253,10 @@ object BossDataStore {
                     mechanics = parseStringList(o.optJSONArray("mc")),
                     supplies = parseStringList(o.optJSONArray("sup")),
                     summary = o.optString("sum", ""),
-                    loadouts = loadouts
+                    loadouts = loadouts,
+                    moneyMaking = moneyMaking,
+                    pet = pet,
+                    drops = drops
                 )
             )
         }

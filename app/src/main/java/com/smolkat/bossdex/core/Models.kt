@@ -128,6 +128,63 @@ data class GearLoadout(
         }
 }
 
+enum class DropKind(val key: String, val label: String) {
+    UNIQUE("u", "Uniques"),
+    VALUABLE("v", "Valuable"),
+    RELATED("r", "Related"),
+    PET("p", "Pet");
+
+    companion object {
+        fun fromKey(key: String): DropKind =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: VALUABLE
+    }
+}
+
+data class BossPet(
+    val name: String,
+    val rate: String
+)
+
+data class BossDrop(
+    val name: String,
+    val kind: DropKind,
+    val rarity: String,
+    val qty: String = "1",
+    val geId: Int = 0,
+    val price: Long = 0L,
+    val tradeable: Boolean = true,
+    val evMultiplier: Double = 0.0
+) {
+    /** Expected GP value per kill using current live price. */
+    val evPerKill: Long
+        get() = if (evMultiplier > 0.0 && price > 0L) (evMultiplier * price.toDouble()).toLong() else 0L
+}
+
+data class MoneyMethod(
+    val method: String,
+    val gpHr: Long,
+    val kph: Double,
+    val gpKill: Long,
+    val page: String
+) {
+    val wikiUrl: String
+        get() = "https://oldschool.runescape.wiki/w/" + page.replace(' ', '_')
+}
+
+data class MoneyMakingInfo(
+    val method: String,
+    val page: String,
+    val gpHr: Long,
+    val kph: Double,
+    val gpKill: Long,
+    val outKill: Long,
+    val inKill: Long,
+    val alts: List<MoneyMethod> = emptyList()
+) {
+    val wikiUrl: String
+        get() = "https://oldschool.runescape.wiki/w/" + page.replace(' ', '_')
+}
+
 data class BossData(
     val id: String,
     val name: String,
@@ -163,7 +220,10 @@ data class BossData(
     val mechanics: List<String>,
     val supplies: List<String>,
     val summary: String,
-    val loadouts: List<GearLoadout>
+    val loadouts: List<GearLoadout>,
+    val moneyMaking: MoneyMakingInfo? = null,
+    val pet: BossPet? = null,
+    val drops: List<BossDrop> = emptyList()
 ) {
     val wikiUrl: String
         get() = "https://oldschool.runescape.wiki/w/" + wikiTitle.replace(' ', '_')
@@ -172,6 +232,10 @@ data class BossData(
         get() = "https://oldschool.runescape.wiki/w/" + strategyTitle.replace(' ', '_')
 
     val slayerReq: Int get() = hardReqSkills["Slayer"] ?: 0
+    val gpPerHour: Long get() = moneyMaking?.gpHr ?: 0L
+    val uniqueDrops: List<BossDrop> get() = drops.filter { it.kind == DropKind.UNIQUE }
+    val valuableDrops: List<BossDrop> get() = drops.filter { it.kind == DropKind.VALUABLE }
+    val relatedDrops: List<BossDrop> get() = drops.filter { it.kind == DropKind.RELATED }
 }
 
 data class BossDatabase(
@@ -184,11 +248,20 @@ data class BossDatabase(
 ) {
     fun withPriceOverrides(gePrices: Map<Int, Long>): BossDatabase {
         if (gePrices.isEmpty()) return this
-        val updated = items.mapValues { (_, item) ->
+        val updatedItems = items.mapValues { (_, item) ->
             val live = gePrices[item.geId]
             if (live != null && live > 0L && item.geId > 0) item.copy(price = live) else item
         }
-        return copy(items = updated)
+        val updatedBosses = bosses.map { boss ->
+            if (boss.drops.isEmpty()) boss
+            else boss.copy(
+                drops = boss.drops.map { d ->
+                    val live = gePrices[d.geId]
+                    if (live != null && live > 0L && d.geId > 0) d.copy(price = live) else d
+                }
+            )
+        }
+        return copy(items = updatedItems, bosses = updatedBosses)
     }
 
     fun bossById(id: String): BossData? = bosses.firstOrNull { it.id == id }

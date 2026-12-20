@@ -18,8 +18,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Scrape OSRS Wiki & Live GE Prices
-        run: python3 tools/scrape_osrs_wiki.py
+      - name: Scrape OSRS Wiki, Drops, Money Making & Live GE Prices
+        run: |
+          python3 tools/scrape_osrs_wiki.py
+          python3 tools/enrich_drops_and_mmg.py
 
       - name: Commit updated dataset if changed
         run: |
