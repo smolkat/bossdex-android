@@ -214,4 +214,61 @@ class BossDexCoreTest {
         assertEquals(5_000L, updatedVork.uniqueDrops.first().evPerKill)
         assertEquals(24_000L, updatedVork.valuableDrops.first().evPerKill)
     }
+
+    @Test
+    fun multiFacetFilterAndSortEngineWorksCleanly() {
+        val db = sampleDb()
+        val vork = db.bossById("vorkath")!!.copy(
+            moneyMaking = MoneyMakingInfo("DHCB", "mmg/vork", 3_900_000L, 30.0, 130_000L, 150_000L, 20_000L),
+            pet = BossPet("Vorki", "1/3,000"),
+            elemWeakness = "Fire 40%",
+            drops = listOf(BossDrop("Skeletal visage", DropKind.UNIQUE, "1/5,000", geId = 22006, price = 25_000_000L))
+        )
+        val hydra = db.bossById("alchemical_hydra")!!.copy(
+            moneyMaking = MoneyMakingInfo("DHL", "mmg/hydra", 5_100_000L, 32.0, 159_000L, 180_000L, 21_000L),
+            pet = BossPet("Ikkle hydra", "1/3,000"),
+            drops = listOf(BossDrop("Hydra's claw", DropKind.UNIQUE, "1/1,001", geId = 22966, price = 50_000_000L))
+        )
+        val scurrius = db.bossById("scurrius")!!.copy(
+            combatLevel = 200,
+            moneyMaking = MoneyMakingInfo("Solo", "mmg/scurrius", 210_000L, 45.0, 4_600L, 6_000L, 1_400L),
+            pet = BossPet("Scurry", "1/3,000"),
+            members = true
+        )
+        val richDb = db.copy(bosses = listOf(scurrius, vork, hydra))
+        val profile = PlayerProfile(
+            rsn = "FilterTester",
+            levels = mapOf("Attack" to 90, "Strength" to 90, "Defence" to 85, "Hitpoints" to 90, "Ranged" to 90, "Prayer" to 77, "Magic" to 85, "Slayer" to 96),
+            bossKc = mapOf("Vorkath" to 120)
+        )
+        val evals = BossRecommender.rankForPlayer(richDb, profile, setOf("Dragon Slayer II"))
+
+        // Profit sort descending -> Hydra (5.1M), Vorkath (3.9M), Scurrius (210K)
+        val byProfit = BossFilterEngine.apply(evals, BossFilterState(sort = BossSort.PROFIT_DESC))
+        assertEquals(listOf("alchemical_hydra", "vorkath", "scurrius"), byProfit.map { it.boss.id })
+
+        // Combinable: MinProfit 3M+ AND MissingPet (excluding vorkath whose pet is owned) -> only Hydra
+        val petAndProfit = BossFilterEngine.apply(
+            evals,
+            BossFilterState(minProfit = MinProfit.M3, missingPetOnly = true),
+            obtainedPets = setOf("vorkath")
+        )
+        assertEquals(listOf("alchemical_hydra"), petAndProfit.map { it.boss.id })
+
+        // NoQuest + Unkilled -> Scurrius & Hydra (Vorkath has DS2 quest & 120 KC)
+        val noQuestUnkilled = BossFilterEngine.apply(evals, BossFilterState(noQuestOnly = true, unkilledOnly = true))
+        assertEquals(setOf("scurrius", "alchemical_hydra"), noQuestUnkilled.map { it.boss.id }.toSet())
+
+        // Multi-word AND search matches drop + attribute ("skeletal dragon")
+        val searchHit = BossFilterEngine.apply(evals, BossFilterState(query = "skeletal dragon"))
+        assertEquals(listOf("vorkath"), searchHit.map { it.boss.id })
+
+        // Style filter Elemental -> only Vorkath
+        val elemOnly = BossFilterEngine.apply(evals, BossFilterState(styles = setOf("Elemental")))
+        assertEquals(listOf("vorkath"), elemOnly.map { it.boss.id })
+
+        // Highest drop sort -> Hydra (50M) before Vorkath (25M)
+        val byDrop = BossFilterEngine.apply(evals, BossFilterState(sort = BossSort.HIGHEST_DROP))
+        assertEquals("alchemical_hydra", byDrop.first().boss.id)
+    }
 }

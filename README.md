@@ -4,7 +4,7 @@ Ultra-lightweight, zero-runtime-dependency native Android companion app for Old 
 
 ## Features
 
-- **Personalized Boss Recommendations (`Bosses`)**: Ranks all **70 OSRS bosses** (including 2025/2026 releases like Yama, Doom of Mokhaiotl, The Royal Titans, Shellbane Gryphon, Mad Angel, Maggot King, Amoxliatl, Araxxor, The Hueycoatl, and The Fractured Archive) by readiness for your imported account stats, quests, and Slayer level.
+- **Personalized Boss Recommendations & Multi-Facet Filtering (`Bosses`)**: Ranks all **70 OSRS bosses** (including 2025/2026 releases like Yama, Doom of Mokhaiotl, The Royal Titans, Shellbane Gryphon, Mad Angel, Maggot King, Amoxliatl, Araxxor, The Hueycoatl, and The Fractured Archive) by readiness for your imported account stats, quests, and Slayer level. Includes multi-word search (boss, drops, pets, quests, weaknesses, mechanics), combinable quick chips (`Ready`, `GP/hr ↓`, `Solo`, `No Quest`, `Slayer`, `Raids`, `Wildy`, `0 KC`, `Missing Pet`, `F2P`), full **Filter & Sort** dialog (readiness, tier, category, combat style/weakness, min GP/hr, membership, KC, pet status), and 8 sort modes.
 - **Official OSRS Hiscores Import (`Profile`)**: Pulls all 25 skills (including Sailing), exact combat level, total level, and boss kill counts across Normal, Ironman, Hardcore Ironman, Ultimate Ironman, and Group Ironman.
 - **Boss Progression Roadmap (`Progress`)**: Early → Mid → Late → Endgame → Master progression tiers with custom `Canvas` completion rings, recommended next boss hero card, and quest/KC tracking.
 - **Intelligent Budget-Aware Loadout Generator (`Loadout`)**:
