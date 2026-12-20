@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp gold shield + crossed blade crest -->
+    <path
+        android:fillColor="#F5B841"
+        android:pathData="M54,23L77,33v18c0,16 -10.5,27 -23,32c-12.5,-5 -23,-16 -23,-32V33L54,23z" />
+    <path
+        android:fillColor="#181A24"
+        android:pathData="M54,29L71,36.5v14.5c0,12.2 -7.7,20.8 -17,24.8c-9.3,-4 -17,-12.6 -17,-24.8V36.5L54,29z" />
+    <!-- Crown/skull-like apex diamond + sword -->
+    <path
+        android:fillColor="#F5B841"
+        android:pathData="M52,37h4v20h7v4h-7v8h-4v-8h-7v-4h7V37z" />
+    <path
+        android:fillColor="#FCD880"
+        android:pathData="M54,32l4,6h-8l4,-6z" />
+</vector>

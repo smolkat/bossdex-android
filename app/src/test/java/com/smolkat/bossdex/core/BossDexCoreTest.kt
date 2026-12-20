@@ -1,0 +1,163 @@
+package com.smolkat.bossdex.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BossDexCoreTest {
+
+    @Test
+    fun combatLevelMatchesExactOsrsFormula() {
+        // Fresh account
+        assertEquals(3, CombatCalc.combatLevel(emptyMap()))
+        // Maxed combat account
+        val maxed = mapOf(
+            "Attack" to 99, "Strength" to 99, "Defence" to 99,
+            "Hitpoints" to 99, "Ranged" to 99, "Prayer" to 99, "Magic" to 99
+        )
+        assertEquals(126, CombatCalc.combatLevel(maxed))
+        // Mid-level melee account: 70/70/70, 75 HP, 43 Pray -> 0.25*(145+21) + 0.325*140 = 41.5 + 45.5 = 87
+        val mid = mapOf(
+            "Attack" to 70, "Strength" to 70, "Defence" to 70,
+            "Hitpoints" to 75, "Ranged" to 60, "Prayer" to 43, "Magic" to 60
+        )
+        assertEquals(87, CombatCalc.combatLevel(mid))
+    }
+
+    @Test
+    fun gpFormattingAndParsing() {
+        assertEquals("850 gp", CombatCalc.formatGp(850L))
+        assertEquals("12.5K", CombatCalc.formatGp(12_500L))
+        assertEquals("450K", CombatCalc.formatGp(450_000L))
+        assertEquals("25.4M", CombatCalc.formatGp(25_400_000L))
+        assertEquals("1.25B", CombatCalc.formatGp(1_250_000_000L))
+
+        assertEquals(500_000L, CombatCalc.parseGp("500k"))
+        assertEquals(15_000_000L, CombatCalc.parseGp("15M"))
+        assertEquals(1_200_000_000L, CombatCalc.parseGp("1.2b"))
+        assertEquals(2_500_000L, CombatCalc.parseGp("2,500,000 gp"))
+        assertNull(CombatCalc.parseGp("notgp"))
+    }
+
+    private fun sampleDb(): BossDatabase {
+        val items = mapOf(
+            1 to GearItem(1, "Twisted bow", 20997, 1_500_000_000L, true, mapOf("Ranged" to 85), emptyMap()),
+            2 to GearItem(2, "Dragon hunter crossbow", 21012, 60_000_000L, true, mapOf("Ranged" to 70), emptyMap()),
+            3 to GearItem(3, "Dragon crossbow", 21902, 1_200_000L, true, mapOf("Ranged" to 64), emptyMap()),
+            4 to GearItem(4, "Rune crossbow", 9185, 10_000L, true, mapOf("Ranged" to 61), emptyMap()),
+            5 to GearItem(5, "Masori body (f)", 27238, 150_000_000L, true, mapOf("Ranged" to 80, "Defence" to 80), emptyMap()),
+            6 to GearItem(6, "Black d'hide body", 2503, 12_000L, true, mapOf("Ranged" to 70, "Defence" to 40), emptyMap()),
+            7 to GearItem(7, "Fire cape", 6570, 0L, false, emptyMap(), emptyMap())
+        )
+        val lo = GearLoadout(
+            style = "Ranged",
+            slots = mapOf(
+                EquipSlot.WEAPON to listOf(listOf(1), listOf(2), listOf(3), listOf(4)),
+                EquipSlot.BODY to listOf(listOf(5), listOf(6)),
+                EquipSlot.CAPE to listOf(listOf(7))
+            )
+        )
+        val ds2 = QuestData(
+            name = "Dragon Slayer II",
+            difficulty = "Grandmaster",
+            length = "Very Long",
+            qp = 200,
+            skillReqs = mapOf("Magic" to 75, "Smithing" to 70)
+        )
+        val vorkath = BossData(
+            id = "vorkath", name = "Vorkath", wikiTitle = "Vorkath", strategyTitle = "Vorkath/Strategies",
+            hiscoreName = "Vorkath", category = "Instanced", tier = ProgressionTier.LATE, order = 35,
+            location = "Ungael", members = true, soloable = true, groupRec = false, caCount = 10,
+            combatLevel = 732, hp = 750, defLevel = 214, maxHit = 120, maxHitText = "",
+            attackStyle = "Magic, Ranged", attackSpeed = 5, poison = "venom", slayerTask = true,
+            attributes = listOf("dragon", "undead"), weaknesses = listOf("Stab"), elemWeakness = "",
+            quests = listOf("Dragon Slayer II"), hardReqSkills = emptyMap(), reqNotes = emptyList(),
+            suggestedSkills = mapOf("Ranged" to 85, "Defence" to 75), recCombat = 100,
+            prayers = emptyList(), mechanics = emptyList(), supplies = emptyList(), summary = "",
+            loadouts = listOf(lo)
+        )
+        val hydra = vorkath.copy(
+            id = "alchemical_hydra", name = "Alchemical Hydra", hiscoreName = "Alchemical Hydra",
+            category = "Slayer", tier = ProgressionTier.ENDGAME, order = 52,
+            quests = emptyList(), hardReqSkills = mapOf("Slayer" to 95), suggestedSkills = emptyMap()
+        )
+        val scurrius = vorkath.copy(
+            id = "scurrius", name = "Scurrius", hiscoreName = "Scurrius",
+            category = "World", tier = ProgressionTier.EARLY, order = 4,
+            quests = emptyList(), hardReqSkills = emptyMap(),
+            suggestedSkills = mapOf("Attack" to 50, "Strength" to 50)
+        )
+        return BossDatabase(1, "2026-12-20T00:00:00Z", "test", mapOf("Dragon Slayer II" to ds2), items, listOf(scurrius, vorkath, hydra))
+    }
+
+    @Test
+    fun recommenderLocksUnmetQuestsAndSlayerAndChecksQuestSkills() {
+        val db = sampleDb()
+        val profile = PlayerProfile(
+            rsn = "TestPlayer",
+            levels = mapOf(
+                "Attack" to 80, "Strength" to 80, "Defence" to 75, "Hitpoints" to 85,
+                "Ranged" to 88, "Magic" to 76, "Prayer" to 74, "Smithing" to 62, "Slayer" to 80
+            ),
+            bossKc = mapOf("Scurrius" to 25)
+        )
+
+        val hydraEval = BossRecommender.evaluate(db.bossById("alchemical_hydra")!!, db, profile, emptySet())
+        assertEquals(ReadinessStatus.LOCKED, hydraEval.status)
+        assertEquals(1, hydraEval.missingHardSkills.size)
+        assertEquals("Slayer", hydraEval.missingHardSkills.first().skill)
+
+        val vorkLocked = BossRecommender.evaluate(db.bossById("vorkath")!!, db, profile, emptySet())
+        assertEquals(ReadinessStatus.LOCKED, vorkLocked.status)
+        assertTrue(vorkLocked.questChecks.first().missingSkills.any { it.first == "Smithing" && it.second == 70 })
+        assertFalse(vorkLocked.questChecks.first().missingSkills.any { it.first == "Magic" })
+
+        val vorkUnlocked = BossRecommender.evaluate(db.bossById("vorkath")!!, db, profile, setOf("Dragon Slayer II"))
+        assertEquals(ReadinessStatus.READY, vorkUnlocked.status)
+
+        val ranked = BossRecommender.rankForPlayer(db, profile, setOf("Dragon Slayer II"))
+        assertEquals("vorkath", ranked.first().boss.id) // sweet spot LATE tier unkilled!
+        assertEquals("alchemical_hydra", ranked.last().boss.id) // locked!
+    }
+
+    @Test
+    fun loadoutGeneratorRespectsBudgetOwnedAndOverrides() {
+        val db = sampleDb()
+        val vorkath = db.bossById("vorkath")!!
+        val lo = vorkath.loadouts.first()
+        val highPlayer = PlayerProfile(
+            rsn = "High",
+            levels = mapOf("Ranged" to 90, "Defence" to 85, "Hitpoints" to 90)
+        )
+
+        // With 2M budget and nothing owned -> picks Dragon crossbow (1.2M) + Black d'hide (12K)
+        val lowBudget = LoadoutGenerator.generate(vorkath, lo, db, highPlayer, 2_000_000L, emptySet())
+        assertEquals("Dragon crossbow", lowBudget.selections[EquipSlot.WEAPON]?.selected?.item?.name)
+        assertEquals("Black d'hide body", lowBudget.selections[EquipSlot.BODY]?.selected?.item?.name)
+        assertEquals(1_212_000L, lowBudget.toBuyGp)
+        assertNotNull(lowBudget.nextUpgrade)
+
+        // Mark Twisted bow (id=1) as OWNED -> costs 0 gp, so remaining 2M stays untouched!
+        val withOwned = LoadoutGenerator.generate(vorkath, lo, db, highPlayer, 2_000_000L, setOf(1, 7))
+        assertEquals("Twisted bow", withOwned.selections[EquipSlot.WEAPON]?.selected?.item?.name)
+        assertTrue(withOwned.selections[EquipSlot.WEAPON]!!.selected.owned)
+        assertEquals(12_000L, withOwned.toBuyGp)
+        assertEquals(2, withOwned.ownedCount)
+
+        // Low Ranged player (65 Ranged) with 1B budget cannot equip Tbow (85) or DHCB (70) -> picks DCB (64)
+        val lowLvlPlayer = PlayerProfile(rsn = "Low", levels = mapOf("Ranged" to 65, "Defence" to 60))
+        val levelGated = LoadoutGenerator.generate(vorkath, lo, db, lowLvlPlayer, 1_000_000_000L, emptySet(), respectLevels = true)
+        assertEquals("Dragon crossbow", levelGated.selections[EquipSlot.WEAPON]?.selected?.item?.name)
+
+        // Manual override locks Rune crossbow (id=4) even with huge budget
+        val overridden = LoadoutGenerator.generate(
+            vorkath, lo, db, highPlayer, 100_000_000L, emptySet(),
+            slotOverrides = mapOf(EquipSlot.WEAPON to 4)
+        )
+        assertEquals("Rune crossbow", overridden.selections[EquipSlot.WEAPON]?.selected?.item?.name)
+        assertTrue(overridden.selections[EquipSlot.WEAPON]!!.locked)
+    }
+}
