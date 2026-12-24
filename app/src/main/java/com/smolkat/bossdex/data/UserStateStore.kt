@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import com.smolkat.bossdex.core.EquipSlot
 import com.smolkat.bossdex.core.GameMode
 import com.smolkat.bossdex.core.PlayerProfile
+import com.smolkat.bossdex.core.PrayerTier
+import com.smolkat.bossdex.core.PrayerUnlock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -56,6 +58,39 @@ class UserStateStore(context: Context) {
     var lastPriceCount: Int
         get() = prefs.getInt("last_price_count", 0)
         set(value) = prefs.edit().putInt("last_price_count", value).apply()
+
+    var dpsSlayerTask: Boolean
+        get() = prefs.getBoolean("dps_slayer_task", false)
+        set(value) = prefs.edit().putBoolean("dps_slayer_task", value).apply()
+
+    var dpsUsePotions: Boolean
+        get() = prefs.getBoolean("dps_use_potions", true)
+        set(value) = prefs.edit().putBoolean("dps_use_potions", value).apply()
+
+    var dpsPrayerTier: PrayerTier
+        get() = PrayerTier.entries.firstOrNull { it.name == prefs.getString("dps_prayer_tier", "BIS") } ?: PrayerTier.BIS
+        set(value) = prefs.edit().putString("dps_prayer_tier", value.name).apply()
+
+    fun loadOwnedPrayers(): MutableSet<PrayerUnlock> {
+        val raw = prefs.getString("owned_prayers", null) ?: return mutableSetOf(PrayerUnlock.PIETY)
+        return try {
+            val arr = JSONArray(raw)
+            val out = mutableSetOf<PrayerUnlock>()
+            for (i in 0 until arr.length()) {
+                val p = PrayerUnlock.entries.firstOrNull { it.name == arr.optString(i) }
+                if (p != null) out.add(p)
+            }
+            out
+        } catch (_: Exception) {
+            mutableSetOf(PrayerUnlock.PIETY)
+        }
+    }
+
+    fun saveOwnedPrayers(prayers: Set<PrayerUnlock>) {
+        val arr = JSONArray()
+        for (p in prayers) arr.put(p.name)
+        prefs.edit().putString("owned_prayers", arr.toString()).apply()
+    }
 
     fun loadProfile(): PlayerProfile {
         val raw = prefs.getString("profile_json", null) ?: return PlayerProfile()

@@ -13,11 +13,16 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.smolkat.bossdex.core.CombatCalc
+import com.smolkat.bossdex.core.DpsCalc
+import com.smolkat.bossdex.core.DpsResult
 import com.smolkat.bossdex.core.EquipSlot
 import com.smolkat.bossdex.core.GeneratedLoadout
 import com.smolkat.bossdex.core.LoadoutGenerator
+import com.smolkat.bossdex.core.PrayerUnlock
 import com.smolkat.bossdex.core.SlotSelection
+import com.smolkat.bossdex.core.UpgradeRecommendation
 import com.smolkat.bossdex.data.AppController
+import kotlin.math.roundToInt
 
 class LoadoutScreen(
     private val context: Context,
@@ -38,6 +43,7 @@ class LoadoutScreen(
     }
 
     private var lastSignature = ""
+    private var sortUpgradesByEfficiency = true
 
     init {
         root.addView(content)
@@ -51,6 +57,11 @@ class LoadoutScreen(
             append(controller.selectedLoadoutStyleIdx).append('|')
             append(controller.budgetGp).append('|')
             append(controller.respectLevels).append('|')
+            append(controller.dpsSlayerTask).append('|')
+            append(controller.dpsUsePotions).append('|')
+            append(controller.dpsPrayerTier.name).append('|')
+            append(controller.ownedPrayers.hashCode()).append('|')
+            append(sortUpgradesByEfficiency).append('|')
             append(controller.ownedItemIds.hashCode()).append('|')
             append(controller.slotOverrides.hashCode()).append('|')
             append(controller.profile.combatLevel).append('|')
@@ -63,8 +74,8 @@ class LoadoutScreen(
         root.setBackgroundColor(palette.bg)
         content.removeAllViews()
 
-        content.addView(UiTheme.label(context, "Loadout Generator", 22f, palette.textPrimary, bold = true))
-        content.addView(UiTheme.label(context, "Budget-aware gear • Tap any slot to switch or mark owned", 12f, palette.textMuted).apply {
+        content.addView(UiTheme.label(context, "GearDex", 22f, palette.textPrimary, bold = true))
+        content.addView(UiTheme.label(context, "Budget loadouts, live OSRS DPS & GP-per-DPS upgrades", 12f, palette.textMuted).apply {
             setPadding(0, UiTheme.dp(context, 2f), 0, UiTheme.dp(context, 12f))
         })
 
@@ -186,12 +197,22 @@ class LoadoutScreen(
             bottomMargin = UiTheme.dp(context, 12f)
         })
 
-        // Compute generated loadout!
+        // Compute generated loadout & live DPS + upgrade rankings!
         val generated = controller.currentLoadout() ?: return
+        val dps = controller.currentDps(generated)
+        val upgrades = controller.currentUpgradeRankings(generated)
 
-        // 4. Cost & Ownership Summary Card with BudgetBarView
+        // 3.5 Combat Assumptions Bar (Potions / Prayer / Owned Scrolls / Slayer Task)
         content.addView(
-            buildSummaryCard(generated, palette),
+            buildCombatAssumptionsBar(generated, palette),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiTheme.dp(context, 12f)
+            }
+        )
+
+        // 4. Cost, Ownership & Live DPS Summary Card
+        content.addView(
+            buildSummaryCard(generated, dps, palette),
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = UiTheme.dp(context, 12f)
             }
@@ -201,39 +222,16 @@ class LoadoutScreen(
         content.addView(UiTheme.label(context, "EQUIPMENT SLOTS (TAP TO SWITCH)", 10.5f, palette.textMuted, bold = true).apply {
             setPadding(UiTheme.dp(context, 4f), 0, 0, UiTheme.dp(context, 8f))
         })
-        content.addView(buildPaperdollGrid(generated, palette))
+        content.addView(buildPaperdollGrid(generated, dps, palette))
 
-        // 6. Best Next Upgrade card
-        val nextUp = generated.nextUpgrade
-        if (nextUp != null) {
-            val (uSlot, uCand) = nextUp
-            val curPrice = generated.selections[uSlot]?.selected?.effectiveCost ?: 0L
-            val delta = (uCand.effectiveCost - curPrice).coerceAtLeast(0L)
-            val upCard = UiTheme.card(context, palette, padDp = 13f).apply {
-                background = UiTheme.rippleBg(
-                    UiTheme.withAlpha(palette.info, 20),
-                    UiTheme.withAlpha(palette.info, 48),
-                    UiTheme.dp(context, 14f).toFloat(),
-                    UiTheme.withAlpha(palette.info, 85),
-                    UiTheme.dp(context, 1f).coerceAtLeast(1)
-                )
-                setOnClickListener {
-                    generated.selections[uSlot]?.let { showSlotSwitcherDialog(generated, it, palette) }
+        // 6. GearDex Upgrade Ranker Card (GP-per-DPS Solver)
+        if (upgrades.isNotEmpty()) {
+            content.addView(
+                buildUpgradeRankerCard(generated, upgrades, palette),
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = UiTheme.dp(context, 12f)
                 }
-            }
-            upCard.addView(UiTheme.label(context, "BEST NEXT UPGRADE • ${uSlot.label.uppercase()}", 10f, palette.info, bold = true))
-            val ur = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, UiTheme.dp(context, 4f), 0, 0)
-            }
-            ur.addView(UiTheme.label(context, uCand.item.name, 14.5f, palette.textPrimary, bold = true, maxLines = 1), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            val dLabel = if (uCand.owned) "Owned!" else "+${CombatCalc.formatGp(delta)}"
-            ur.addView(UiTheme.badge(context, dLabel, palette.info, UiTheme.withAlpha(palette.info, 30), 11f))
-            upCard.addView(ur)
-            content.addView(upCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = UiTheme.dp(context, 12f)
-            })
+            )
         }
 
         // 7. Warnings
@@ -258,7 +256,40 @@ class LoadoutScreen(
         }
     }
 
-    private fun buildSummaryCard(gen: GeneratedLoadout, palette: Palette): LinearLayout {
+    private fun buildCombatAssumptionsBar(gen: GeneratedLoadout, palette: Palette): HorizontalScrollView {
+        val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+
+        fun addChip(text: String, selected: Boolean, onClick: () -> Unit) {
+            val chip = UiTheme.chip(context, text, selected, palette, sizeSp = 11f, padH = 10f, padV = 5f, onClick = onClick)
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            if (row.childCount > 0) lp.leftMargin = UiTheme.dp(context, 6f)
+            row.addView(chip, lp)
+        }
+
+        addChip("Potions: ${if (controller.dpsUsePotions) "ON" else "OFF"}", controller.dpsUsePotions) {
+            controller.toggleDpsPotions()
+        }
+        addChip("Prayer: ${controller.dpsPrayerTier.label}", controller.dpsPrayerTier != com.smolkat.bossdex.core.PrayerTier.NONE) {
+            controller.cycleDpsPrayerTier()
+        }
+        if (gen.boss.slayerTask) {
+            addChip("Slayer Task", controller.dpsSlayerTask) {
+                controller.toggleDpsSlayerTask()
+            }
+        }
+        addChip(if (PrayerUnlock.RIGOUR in controller.ownedPrayers) "Rigour ✓" else "Rigour?", PrayerUnlock.RIGOUR in controller.ownedPrayers) {
+            controller.toggleOwnedPrayer(PrayerUnlock.RIGOUR)
+        }
+        addChip(if (PrayerUnlock.AUGURY in controller.ownedPrayers) "Augury ✓" else "Augury?", PrayerUnlock.AUGURY in controller.ownedPrayers) {
+            controller.toggleOwnedPrayer(PrayerUnlock.AUGURY)
+        }
+
+        scroll.addView(row)
+        return scroll
+    }
+
+    private fun buildSummaryCard(gen: GeneratedLoadout, dps: DpsResult?, palette: Palette): LinearLayout {
         val card = UiTheme.card(context, palette, padDp = 14f)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
 
@@ -288,6 +319,33 @@ class LoadoutScreen(
             topMargin = UiTheme.dp(context, 10f)
         })
 
+        if (dps != null && dps.dps > 0.0) {
+            card.addView(UiTheme.divider(context, palette).apply {
+                (layoutParams as LinearLayout.LayoutParams).setMargins(0, UiTheme.dp(context, 10f), 0, UiTheme.dp(context, 10f))
+            })
+            val dpsRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            val hitPct = (dps.hitChance * 100.0).roundToInt().coerceIn(0, 100)
+            val ttkTxt = if (dps.ttkSeconds >= 60.0) {
+                val mins = (dps.ttkSeconds / 60.0).toInt()
+                val secs = (dps.ttkSeconds % 60.0).roundToInt()
+                "${mins}m ${secs}s"
+            } else {
+                "${fmtDec1(dps.ttkSeconds)}s"
+            }
+            dpsRow.addView(statCol("LIVE DPS", fmtDec2(dps.dps), palette.info), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            dpsRow.addView(statCol("MAX HIT", "${dps.maxHit}", palette.textPrimary), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.8f))
+            dpsRow.addView(statCol("ACCURACY", "$hitPct%", palette.good), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.85f))
+            dpsRow.addView(statCol("EST. TTK", ttkTxt, palette.accent), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.9f))
+            card.addView(dpsRow)
+
+            val metaParts = mutableListOf(dps.activeStyle, "${dps.attackSpeedTicks}t atk")
+            if (!controller.profile.isImported) metaParts.add("Using suggested stats")
+            metaParts.addAll(dps.activeBonuses)
+            card.addView(UiTheme.label(context, metaParts.joinToString(" • "), 11f, palette.textMuted, tabular = true).apply {
+                setPadding(0, UiTheme.dp(context, 5f), 0, 0)
+            })
+        }
+
         val btnRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, UiTheme.dp(context, 10f), 0, 0)
@@ -311,8 +369,95 @@ class LoadoutScreen(
         return card
     }
 
-    private fun buildPaperdollGrid(gen: GeneratedLoadout, palette: Palette): LinearLayout {
+    private fun buildUpgradeRankerCard(
+        gen: GeneratedLoadout,
+        upgrades: List<UpgradeRecommendation>,
+        palette: Palette
+    ): LinearLayout {
+        val card = UiTheme.card(context, palette, padDp = 14f)
+        val headRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleCol = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        titleCol.addView(UiTheme.label(context, "GEARDEX UPGRADE RANKER", 10.5f, palette.info, bold = true))
+        titleCol.addView(UiTheme.label(context, "Ranked by ${if (sortUpgradesByEfficiency) "% DPS per 1M GP" else "Highest +DPS Gain"}", 13.5f, palette.textPrimary, bold = true))
+        headRow.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        headRow.addView(
+            UiTheme.chip(context, if (sortUpgradesByEfficiency) "DPS / 1M" else "Max +DPS", true, palette, 10.5f, 10f, 5f) {
+                sortUpgradesByEfficiency = !sortUpgradesByEfficiency
+                render(palette, force = true)
+            }
+        )
+        card.addView(headRow)
+
+        val ordered = if (sortUpgradesByEfficiency) {
+            upgrades
+        } else {
+            upgrades.sortedByDescending { it.dpsGain }
+        }.take(6)
+
+        ordered.forEachIndexed { idx, rec ->
+            val rowBg = if (rec.isTrapWarning) UiTheme.withAlpha(palette.warn, 18) else palette.surfaceAlt
+            val rowBorder = if (rec.isTrapWarning) UiTheme.withAlpha(palette.warn, 90) else palette.border
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = UiTheme.rippleBg(
+                    rowBg,
+                    UiTheme.withAlpha(palette.accent, 42),
+                    UiTheme.dp(context, 11f).toFloat(),
+                    rowBorder,
+                    UiTheme.dp(context, 1f).coerceAtLeast(1)
+                )
+                setPadding(UiTheme.dp(context, 11f), UiTheme.dp(context, 9f), UiTheme.dp(context, 11f), UiTheme.dp(context, 9f))
+                setOnClickListener {
+                    if (rec.prayerUnlock != null) {
+                        controller.toggleOwnedPrayer(rec.prayerUnlock)
+                    } else if (rec.slot != null) {
+                        gen.selections[rec.slot]?.let { showSlotSwitcherDialog(gen, it, palette) }
+                    }
+                }
+            }
+
+            val left = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            val prefix = if (rec.isTrapWarning) "⚠ " else "${idx + 1}. "
+            left.addView(UiTheme.label(context, prefix + rec.title, 13.5f, if (rec.isTrapWarning) palette.warn else palette.textPrimary, bold = true, maxLines = 1))
+            val costTxt = when {
+                rec.candidate?.owned == true -> "Owned (0 gp)"
+                rec.deltaCost == 0L -> "Free / Owned"
+                else -> "+${CombatCalc.formatGp(rec.deltaCost)}"
+            }
+            val sub = "${rec.subtitle} • $costTxt"
+            left.addView(UiTheme.label(context, sub, 11f, palette.textMuted, maxLines = 1))
+            row.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+            val right = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END
+            }
+            val gainColor = if (rec.isTrapWarning) palette.warn else palette.good
+            right.addView(UiTheme.label(context, "+${fmtDec2(rec.dpsGain)} (+${fmtDec1(rec.dpsGainPct)}%)", 12f, gainColor, bold = true, tabular = true))
+            val effLabel = when {
+                rec.isTrapWarning -> "GP TRAP (${fmtDec2(rec.dpsPctPerMillion)}%/M)"
+                rec.deltaCost == 0L -> "FREE UPGRADE"
+                else -> "+${fmtDec2(rec.dpsPctPerMillion)}% / 1M"
+            }
+            right.addView(UiTheme.label(context, effLabel, 10f, if (rec.isTrapWarning) palette.warn else palette.info, bold = true, tabular = true))
+            row.addView(right, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = UiTheme.dp(context, 8f)
+            })
+
+            card.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = UiTheme.dp(context, 7f)
+            })
+        }
+        return card
+    }
+
+    private fun buildPaperdollGrid(gen: GeneratedLoadout, dps: DpsResult?, palette: Palette): LinearLayout {
         val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val weapon2H = gen.selections[EquipSlot.WEAPON]?.selected?.item?.twoHanded == true
         val rows: List<List<EquipSlot?>> = listOf(
             listOf(null, EquipSlot.HEAD, null),
             listOf(EquipSlot.CAPE, EquipSlot.NECK, EquipSlot.AMMO),
@@ -332,7 +477,8 @@ class LoadoutScreen(
                 if (slot == null) {
                     row.addView(View(context), lp)
                 } else if (sel == null) {
-                    row.addView(buildEmptyTile(slot, palette), lp)
+                    val emptyLabel = if (slot == EquipSlot.SHIELD && weapon2H) "2H" else "—"
+                    row.addView(buildEmptyTile(slot, emptyLabel, palette), lp)
                 } else {
                     row.addView(buildSlotTile(gen, sel, palette), lp)
                 }
@@ -380,7 +526,7 @@ class LoadoutScreen(
         return grid
     }
 
-    private fun buildEmptyTile(slot: EquipSlot, palette: Palette): View =
+    private fun buildEmptyTile(slot: EquipSlot, placeholder: String, palette: Palette): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -391,7 +537,7 @@ class LoadoutScreen(
                 UiTheme.dp(context, 1f).coerceAtLeast(1)
             )
             addView(UiTheme.label(context, slot.label.uppercase(), 9.5f, palette.textMuted, bold = true))
-            addView(UiTheme.label(context, "—", 13f, palette.textMuted))
+            addView(UiTheme.label(context, placeholder, 12f, palette.textMuted, bold = placeholder == "2H"))
         }
 
     private fun buildSlotTile(gen: GeneratedLoadout, sel: SlotSelection, palette: Palette): View {
@@ -486,10 +632,24 @@ class LoadoutScreen(
 
         val sv = ScrollView(context).apply { isVerticalScrollBarEnabled = false }
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val baseEquipped = gen.selections.mapValues { it.value.selected.item }
+        val dpsOpts = controller.currentDpsOptions()
+        val baseDps = if (sel.slot != EquipSlot.SPECIAL) {
+            DpsCalc.calculate(gen.boss, gen.style, baseEquipped, controller.profile, dpsOpts).dps
+        } else 0.0
 
         for (cand in sel.alternatives) {
             val isEquipped = cand.item.id == sel.selected.item.id
             val isOwned = cand.item.id in controller.ownedItemIds
+            val dpsDeltaText = if (sel.slot != EquipSlot.SPECIAL && !isEquipped && baseDps > 0.0) {
+                val simMap = baseEquipped.toMutableMap()
+                simMap[sel.slot] = cand.item
+                val newDps = DpsCalc.calculate(gen.boss, gen.style, simMap, controller.profile, dpsOpts).dps
+                val diff = newDps - baseDps
+                val pct = (diff / baseDps) * 100.0
+                val sign = if (diff >= 0.0) "+" else ""
+                " • $sign${fmtDec2(diff)} DPS ($sign${fmtDec1(pct)}%)"
+            } else ""
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -517,7 +677,8 @@ class LoadoutScreen(
                 val rq = cand.item.reqs.entries.joinToString(", ") { "${it.value} ${CombatCalc.shortSkill(it.key)}" }
                 metaParts.add(if (cand.meetsReqs) rq else "NEED: $rq")
             }
-            left.addView(UiTheme.label(context, metaParts.joinToString(" • "), 11f, if (cand.meetsReqs) palette.textSecondary else palette.bad, tabular = true, maxLines = 2))
+            val metaLine = metaParts.joinToString(" • ") + dpsDeltaText
+            left.addView(UiTheme.label(context, metaLine, 11f, if (cand.meetsReqs) palette.textSecondary else palette.bad, tabular = true, maxLines = 2))
             row.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
             val ownBtn = UiTheme.chip(
@@ -636,5 +797,16 @@ class LoadoutScreen(
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun fmtDec1(v: Double): String {
+        val tenths = kotlin.math.round(v * 10.0).toLong()
+        return "${tenths / 10L}.${kotlin.math.abs(tenths % 10L)}"
+    }
+
+    private fun fmtDec2(v: Double): String {
+        val hundredths = kotlin.math.round(v * 100.0).toLong()
+        val frac = kotlin.math.abs(hundredths % 100L).toString().padStart(2, '0')
+        return "${hundredths / 100L}.$frac"
     }
 }

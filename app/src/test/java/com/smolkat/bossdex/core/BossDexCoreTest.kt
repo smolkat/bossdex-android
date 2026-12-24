@@ -271,4 +271,69 @@ class BossDexCoreTest {
         val byDrop = BossFilterEngine.apply(evals, BossFilterState(sort = BossSort.HIGHEST_DROP))
         assertEquals("alchemical_hydra", byDrop.first().boss.id)
     }
+
+    @Test
+    fun gearDexDpsAndUpgradeRankerPrioritizesHighValueUpgrades() {
+        val items = mapOf(
+            1 to GearItem(1, "Twisted bow", 20997, 1_400_000_000L, true, mapOf("Ranged" to 85), mapOf("rng" to 70, "rstr" to 20), attackSpeed = 6, twoHanded = true),
+            2 to GearItem(2, "Dragon hunter crossbow", 21012, 60_000_000L, true, mapOf("Ranged" to 70), mapOf("rng" to 95), attackSpeed = 6, twoHanded = false),
+            3 to GearItem(3, "Rune crossbow", 9185, 10_000L, true, mapOf("Ranged" to 61), mapOf("rng" to 90), attackSpeed = 6, twoHanded = false),
+            4 to GearItem(4, "Pegasian boots", 13237, 35_000_000L, true, mapOf("Ranged" to 75, "Defence" to 75), mapOf("rng" to 12), attackSpeed = 0, twoHanded = false),
+            5 to GearItem(5, "Ancient d'hide boots", 19927, 400_000L, true, mapOf("Ranged" to 70, "Defence" to 40), mapOf("rng" to 7, "pry" to 1), attackSpeed = 0, twoHanded = false),
+            6 to GearItem(6, "Necklace of anguish", 19547, 15_000_000L, true, mapOf("Hitpoints" to 75), mapOf("rng" to 15, "rstr" to 5), attackSpeed = 0, twoHanded = false),
+            7 to GearItem(7, "Amulet of fury", 6585, 2_000_000L, true, emptyMap(), mapOf("rng" to 10), attackSpeed = 0, twoHanded = false),
+            8 to GearItem(8, "Dragonfire ward", 22002, 20_000_000L, true, mapOf("Ranged" to 75, "Defence" to 70), mapOf("rng" to 15, "rstr" to 8), attackSpeed = 0, twoHanded = false)
+        )
+        val lo = GearLoadout(
+            style = "Ranged",
+            slots = mapOf(
+                EquipSlot.WEAPON to listOf(listOf(1), listOf(2), listOf(3)),
+                EquipSlot.FEET to listOf(listOf(4), listOf(5)),
+                EquipSlot.NECK to listOf(listOf(6), listOf(7)),
+                EquipSlot.SHIELD to listOf(listOf(8))
+            )
+        )
+        val vorkath = BossData(
+            id = "vorkath", name = "Vorkath", wikiTitle = "Vorkath", strategyTitle = "Vorkath/Strategies",
+            hiscoreName = "Vorkath", category = "Instanced", tier = ProgressionTier.LATE, order = 35,
+            location = "Ungael", members = true, soloable = true, groupRec = false, caCount = 10,
+            combatLevel = 732, hp = 750, defLevel = 214, maxHit = 120, maxHitText = "",
+            attackStyle = "Magic, Ranged", attackSpeed = 5, poison = "venom", slayerTask = true,
+            attributes = listOf("dragon", "undead"), weaknesses = listOf("Stab"), elemWeakness = "",
+            quests = listOf("Dragon Slayer II"), hardReqSkills = emptyMap(), reqNotes = emptyList(),
+            suggestedSkills = mapOf("Ranged" to 85, "Defence" to 75), recCombat = 100,
+            prayers = emptyList(), mechanics = emptyList(), supplies = emptyList(), summary = "",
+            loadouts = listOf(lo), size = 7, mageLevel = 150,
+            defBonuses = mapOf("stab" to 26, "slash" to 108, "crush" to 108, "mag" to 240, "light" to 26, "std" to 26, "heavy" to 26)
+        )
+        val db = BossDatabase(2, "2026-12-24", "test", emptyMap(), items, listOf(vorkath))
+        val player = PlayerProfile(
+            rsn = "Ranger",
+            levels = mapOf("Ranged" to 92, "Defence" to 80, "Hitpoints" to 90, "Prayer" to 77)
+        )
+
+        // 1. With 1B budget, 2H Tbow drops shield automatically; with 5M budget, picks RCB + Fury + D'hide boots
+        val budget5m = LoadoutGenerator.generate(vorkath, lo, db, player, 5_000_000L, emptySet())
+        assertEquals("Rune crossbow", budget5m.selections[EquipSlot.WEAPON]?.selected?.item?.name)
+        assertEquals("Ancient d'hide boots", budget5m.selections[EquipSlot.FEET]?.selected?.item?.name)
+
+        // 2. Rank upgrades without Rigour owned -> Rigour (15M) and DHCB (60M) should outrank Pegasians (35M GP trap!)
+        val ranked = DpsCalc.rankUpgrades(
+            budget5m, db, player,
+            DpsOptions(onSlayerTask = false, usePotions = true, prayerTier = PrayerTier.BIS, ownedPrayers = emptySet()),
+            respectLevels = true
+        )
+        assertTrue(ranked.isNotEmpty())
+        val rigourRec = ranked.firstOrNull { it.prayerUnlock == PrayerUnlock.RIGOUR }
+        val pegRec = ranked.firstOrNull { it.candidate?.item?.name == "Pegasian boots" }
+        assertNotNull(rigourRec)
+        assertNotNull(pegRec)
+        assertTrue(rigourRec!!.dpsPctPerMillion > pegRec!!.dpsPctPerMillion)
+        assertTrue(pegRec.isTrapWarning)
+
+        // 3. 2H weapon equips cleanly & removes shield slot
+        val tbowGen = LoadoutGenerator.generate(vorkath, lo, db, player, 2_000_000_000L, emptySet())
+        assertEquals("Twisted bow", tbowGen.selections[EquipSlot.WEAPON]?.selected?.item?.name)
+        assertNull(tbowGen.selections[EquipSlot.SHIELD])
+    }
 }

@@ -149,13 +149,27 @@ ITEM_ALIASES: dict[str, str] = {
     "barrows melee body": "Torag's platebody",
     "barrows melee legs": "Verac's plateskirt",
     "barrows gloves": "Barrows gloves",
+    "barrows body": "Torag's platebody",
+    "barrows legs": "Verac's plateskirt",
+    "barrows helm": "Verac's helm",
+    "barrows chestplate": "Torag's platebody",
+    "barrows platebody": "Torag's platebody",
+    "barrows platelegs": "Verac's plateskirt",
+    "barrows top": "Torag's platebody",
     "barrows": "Torag's platebody",
     "barrows equipment": "Torag's platebody",
     "god vestment cloaks": "Saradomin cloak",
     "vestment cloak": "Saradomin cloak",
     "god cloak": "Saradomin cloak",
     "god blessing": "Unholy blessing",
+    "blessing": "Holy blessing",
     "holy blessing": "Holy blessing",
+    "arrows": "Amethyst arrow",
+    "ardougne cloak": "Ardougne cloak 4",
+    "explorer's ring": "Explorer's ring 4",
+    "dragonhide shield": "Black d'hide shield",
+    "cape of legends": "Cape of legends",
+    "goblin paint cannon": "Ham joint",
     "god d'hide body": "Ancient d'hide body",
     "god d'hide chaps": "Ancient chaps",
     "god d'hide boots": "Ancient d'hide boots",
@@ -329,6 +343,38 @@ ITEM_ALIASES: dict[str, str] = {
     "twinflame staff": "Twinflame staff",
     "eye of ayak": "Eye of ayak (uncharged)",
     "zorya's tome": "Zorya's tome",
+    "avernic treads (max)": "Avernic treads (max)",
+    "avernic treads": "Avernic treads",
+    "confliction gauntlets": "Confliction gauntlets",
+    "necklace of rupture": "Necklace of rupture",
+    "necklace of fangs": "Necklace of fangs",
+    "elemental amulet": "Elemental amulet",
+    "ring of suffering (ri)": "Ring of suffering (i)",
+    "harm": "Harmonised nightmare staff",
+    "harmonised nightmare staff": "Harmonised nightmare staff",
+    "ascension crossbows": "Ascension crossbows",
+    "rosewood blowpipe": "Rosewood blowpipe",
+    "seeking dragon arrow": "Seeking dragon arrow",
+    "seeking amethyst arrow": "Seeking amethyst arrow",
+    "diamond ascension bolts (e)": "Diamond ascension bolts (e)",
+    "blade of saeldor (c)": "Blade of saeldor (inactive)",
+    "belle's folly": "Belle's folly",
+    "arkan blade": "Arkan blade",
+    "crimson kisten": "Crimson kisten",
+    "obligator": "Obligator",
+    "hallowfell": "Hallowfell",
+    "colossal blade": "Colossal blade",
+    "dual macuahuitl": "Dual macuahuitl",
+    "glacial temotli": "Glacial temotli",
+    "earthbound tecpatl": "Earthbound tecpatl",
+    "sulphur blades": "Sulphur blades",
+    "twinflame staff": "Twinflame staff",
+    "sunfire fanatic helm": "Sunfire fanatic helm",
+    "sunfire fanatic cuirass": "Sunfire fanatic cuirass",
+    "sunfire fanatic chausses": "Sunfire fanatic chausses",
+    "keris partisan of breaching": "Keris partisan of breaching",
+    "keris partisan of the sun": "Keris partisan of the sun",
+    "keris partisan": "Keris partisan",
 }
 
 # Imbued / upgraded / untradeable items whose base GE price should be mapped cleanly
@@ -373,6 +419,20 @@ PRICE_FALLBACK_MAP: dict[str, str] = {
     "tome of earth": "Tome of earth (empty)",
     "eye of ayak": "Eye of ayak (uncharged)",
     "amulet of blood fury": "Blood shard",
+    "avernic treads (max)": "Avernic treads",
+    "harmonised nightmare staff": "Harmonised orb",
+    "eldritch nightmare staff": "Eldritch orb",
+    "volatile nightmare staff": "Volatile orb",
+    "noxious halberd": "Noxious halberd",
+    "soulreaper axe": "Soulreaper axe",
+    "tumeken's shadow (uncharged)": "Tumeken's shadow (uncharged)",
+    "scythe of vitur (uncharged)": "Scythe of vitur (uncharged)",
+    "sanguinesti staff (uncharged)": "Sanguinesti staff (uncharged)",
+    "toxic blowpipe (empty)": "Toxic blowpipe (empty)",
+    "uncharged toxic trident": "Uncharged toxic trident",
+    "uncharged trident": "Uncharged trident",
+    "warped sceptre (uncharged)": "Warped sceptre (uncharged)",
+    "blade of saeldor (inactive)": "Blade of saeldor (inactive)",
     "venator bow": "Venator bow (uncharged)",
     "webweaver bow": "Webweaver bow (uncharged)",
     "ursine chainmace": "Ursine chainmace (uncharged)",
@@ -514,7 +574,36 @@ KNOWN_ITEM_REQS: dict[str, dict[str, int]] = {
     "dragon platelegs": {"Defence": 60}, "dragon plateskirt": {"Defence": 60},
     "imbued saradomin cape": {"Magic": 75}, "saradomin cape": {"Magic": 60},
     "slayer helmet (i)": {"Defence": 10, "Slayer": 1}, "slayer helmet": {"Defence": 10, "Slayer": 1},
+    "ghostly robes": {"Magic": 1},
     "bone mace": {"Attack": 50}, "bone shortbow": {"Ranged": 50}, "bone staff": {"Magic": 50},
+    "avernic treads": {"Defence": 75, "Ranged": 75, "Magic": 75, "Strength": 75},
+    "avernic treads (max)": {"Defence": 75, "Ranged": 75, "Magic": 75, "Strength": 75},
+    "confliction gauntlets": {"Magic": 75, "Hitpoints": 75},
+    "necklace of rupture": {"Hitpoints": 75},
+    "necklace of fangs": {"Hitpoints": 75},
+    "zorya's tome": {"Magic": 75},
+    "eye of ayak (uncharged)": {"Magic": 80},
+    "ascension crossbows": {"Ranged": 80},
+    "rosewood blowpipe": {"Ranged": 70},
+    "harmonised nightmare staff": {"Magic": 75, "Hitpoints": 50},
+    "nightmare staff": {"Magic": 65, "Hitpoints": 50},
+    "dual macuahuitl": {"Attack": 70, "Strength": 75},
+    "glacial temotli": {"Attack": 55, "Strength": 55},
+    "sulphur blades": {"Attack": 55},
+    "colossal blade": {"Attack": 60},
+    "arkan blade": {"Attack": 55},
+    "twinflame staff": {"Magic": 60},
+    "sunfire fanatic helm": {"Defence": 60, "Prayer": 70},
+    "sunfire fanatic cuirass": {"Defence": 60, "Prayer": 70},
+    "sunfire fanatic chausses": {"Defence": 60, "Prayer": 70},
+    "dagon'hai robe top": {"Magic": 70, "Defence": 40},
+    "dagon'hai robe bottom": {"Magic": 70, "Defence": 40},
+    "eclipse atlatl": {"Ranged": 75},
+    "hunter's sunlight crossbow": {"Ranged": 66},
+    "venator bow": {"Ranged": 80}, "venator bow (uncharged)": {"Ranged": 80},
+    "webweaver bow": {"Ranged": 70}, "webweaver bow (uncharged)": {"Ranged": 70},
+    "ursine chainmace": {"Attack": 70}, "ursine chainmace (uncharged)": {"Attack": 70},
+    "accursed sceptre": {"Magic": 70}, "accursed sceptre (uncharged)": {"Magic": 70},
 }
 
 # Ignore non-quest wikilinks inside == Requirements ==
@@ -706,6 +795,7 @@ def parse_infobox_monster(wt: str) -> dict[str, Any]:
 
     combat = pick_int("combat")
     hp = pick_int("hitpoints", "hp")
+    size = pick_int("size")
     def_lvl = pick_int("def")
     att_lvl = pick_int("att")
     str_lvl = pick_int("str")
@@ -715,14 +805,16 @@ def parse_infobox_monster(wt: str) -> dict[str, Any]:
     attack_speed = pick_int("attack speed")
 
     defs: dict[str, int] = {}
-    for label, key in [
-        ("Stab", "dstab"), ("Slash", "dslash"), ("Crush", "dcrush"),
-        ("Magic", "dmagic"), ("Light Ranged", "dlight"),
-        ("Standard Ranged", "dstandard"), ("Heavy Ranged", "dheavy"),
+    defs_short: dict[str, int] = {}
+    for label, short_k, key in [
+        ("Stab", "stab", "dstab"), ("Slash", "slash", "dslash"), ("Crush", "crush", "dcrush"),
+        ("Magic", "mag", "dmagic"), ("Light Ranged", "light", "dlight"),
+        ("Standard Ranged", "std", "dstandard"), ("Heavy Ranged", "heavy", "dheavy"),
     ]:
         v = pick_def_int(key)
         if v is not None:
             defs[label] = v
+            defs_short[short_k] = v
 
     elem_type = pick_str("elementalweaknesstype")
     elem_pct = pick_int("elementalweaknesspercent")
@@ -760,6 +852,7 @@ def parse_infobox_monster(wt: str) -> dict[str, Any]:
     return {
         "combatLevel": combat,
         "hp": hp,
+        "size": size if size > 0 else 1,
         "att": att_lvl,
         "str": str_lvl,
         "def": def_lvl,
@@ -774,6 +867,7 @@ def parse_infobox_monster(wt: str) -> dict[str, Any]:
         "poison": "venom" if is_venom else ("poison" if is_poison else "none"),
         "attributes": attrs[:6],
         "defBonuses": defs,
+        "defBonusesShort": defs_short,
         "elemWeakness": f"{elem_type} {elem_pct}%" if (elem_type and elem_pct > 0) else "",
         "weaknesses": list(dict.fromkeys(weaknesses))[:4],
         "members": pick_str("members").lower() != "no",
@@ -922,8 +1016,8 @@ def parse_strategy_page(wt: str, boss: dict[str, Any], known_quests: set[str]) -
         if cm:
             rec_combat = min(126, max(15, int(cm.group(1))))
 
-    # 3. Parse ALL {{Recommended equipment ...}} blocks
-    loadouts = parse_recommended_equipment_blocks(wt)
+    # 3. Parse ALL {{Recommended equipment ...}} blocks (with boss-specific strategy fixes)
+    loadouts = parse_recommended_equipment_blocks(wt, boss["id"])
 
     # 4. Parse first {{Inventory ...}} block for key supplies
     supplies: list[str] = []
@@ -1054,21 +1148,24 @@ def parse_item_cell(raw: str) -> list[str]:
     raw = re.sub(r"<ref[^>]*>.*?</ref>", "", raw, flags=re.S | re.I)
     raw = re.sub(r"<ref[^/>]*/>", "", raw, flags=re.I)
     items: list[str] = []
-    # Find {{plink|Target|...}}
-    for m in re.finditer(r"\{\{plink\|([^|}]+)(?:\|([^}]*))?\}\}", raw, re.I):
+    # Find {{plink|Target|...}} and {{plinkp|Target|...}}
+    for m in re.finditer(r"\{\{plinkp?\|([^|}]+)(?:\|([^}]*))?\}\}", raw, re.I):
         target = m.group(1).strip()
         extra = m.group(2) or ""
-        # Check if pic= gives a more specific item (e.g. Ancient coif vs Blessed coif)
         pic_m = re.search(r"pic\s*=\s*([^|}]+)", extra, re.I)
         txt_m = re.search(r"txt\s*=\s*([^|}]+)", extra, re.I)
         name = target
-        if pic_m and any(k in target.lower() for k in ("blessed", "god ", "vestment", "barrows equipment", "team cape", "cape of accomplishment", "imbued god cape")):
+        if pic_m and any(k in target.lower() for k in (
+            "blessed", "god ", "vestment", "barrows equipment", "team cape",
+            "cape of accomplishment", "imbued god cape", "godsword", "dragonhide",
+            "ardougne cloak", "explorer's ring", "rada's blessing", "karamja gloves",
+        )):
             name = pic_m.group(1).strip()
         elif target.lower() == "barrows equipment" and pic_m:
             name = pic_m.group(1).strip()
-        elif txt_m and "(" in txt_m.group(1) and len(txt_m.group(1)) < 35 and "only" not in txt_m.group(1).lower():
-            # e.g. Dragon dagger(p++) if target is Dragon dagger
-            pass
+        elif txt_m and any(k in target.lower() for k in ("god capes", "barrows equipment")):
+            # e.g. {{Plink|Barrows equipment|txt=Barrows helm}} without pic
+            name = txt_m.group(1).strip()
         name = normalize_item_name(name)
         if name and name not in items:
             items.append(name)
@@ -1089,7 +1186,7 @@ def normalize_item_name(name: str) -> str:
     n = re.sub(r"\s+", " ", n)
     if not n or len(n) < 2 or len(n) > 48:
         return ""
-    if n.lower() in ("none", "n/a", "any", "optional"):
+    if n.lower() in ("none", "n/a", "any", "optional", "empty"):
         return ""
     # Drop trailing wiki disambig fragments
     n = re.sub(r"#.*$", "", n).strip()
@@ -1097,48 +1194,205 @@ def normalize_item_name(name: str) -> str:
     return alias if alias else n
 
 
-def parse_recommended_equipment_blocks(wt: str) -> list[dict[str, Any]]:
-    """Parse up to 4 cleanest {{Recommended equipment}} loadouts from a strategy page."""
+CURATED_BOSS_LOADOUTS: dict[str, list[dict[str, Any]]] = {
+    "obor": [
+        {
+            "style": "Magic (Snare F2P)",
+            "slots": {
+                "head": [{"tier": 1, "items": ["Wizard hat"]}],
+                "neck": [{"tier": 1, "items": ["Amulet of magic"]}, {"tier": 2, "items": ["Amulet of power"]}],
+                "cape": [{"tier": 1, "items": ["Team-7 cape"]}],
+                "body": [{"tier": 1, "items": ["Wizard robe"]}],
+                "legs": [{"tier": 1, "items": ["Zamorak monk bottom"]}],
+                "weapon": [{"tier": 1, "items": ["Bryophyta's staff (uncharged)"]}, {"tier": 2, "items": ["Staff of fire"]}, {"tier": 3, "items": ["Staff of air"]}],
+                "shield": [{"tier": 1, "items": ["Rune kiteshield"]}, {"tier": 2, "items": ["Anti-dragon shield"]}],
+                "hands": [{"tier": 1, "items": ["Leather gloves"]}],
+                "feet": [{"tier": 1, "items": ["Leather boots"]}],
+            },
+        },
+        {
+            "style": "Melee (F2P)",
+            "slots": {
+                "head": [{"tier": 1, "items": ["Rune full helm"]}],
+                "neck": [{"tier": 1, "items": ["Amulet of strength"]}, {"tier": 2, "items": ["Amulet of power"]}],
+                "cape": [{"tier": 1, "items": ["Team-7 cape"]}],
+                "body": [{"tier": 1, "items": ["Rune platebody"]}],
+                "legs": [{"tier": 1, "items": ["Rune platelegs"]}, {"tier": 2, "items": ["Rune plateskirt"]}],
+                "weapon": [{"tier": 1, "items": ["Rune scimitar"]}, {"tier": 2, "items": ["Barronite mace"]}],
+                "shield": [{"tier": 1, "items": ["Rune kiteshield"]}],
+                "hands": [{"tier": 1, "items": ["Leather gloves"]}],
+                "feet": [{"tier": 1, "items": ["Fancy boots"]}],
+            },
+        },
+    ],
+    "bryophyta": [
+        {
+            "style": "Melee (F2P / P2P)",
+            "slots": {
+                "head": [{"tier": 1, "items": ["Helm of Neitiznot"]}, {"tier": 2, "items": ["Rune full helm"]}],
+                "neck": [{"tier": 1, "items": ["Amulet of fury"]}, {"tier": 2, "items": ["Amulet of strength"]}, {"tier": 3, "items": ["Amulet of power"]}],
+                "cape": [{"tier": 1, "items": ["Fire cape"]}, {"tier": 2, "items": ["Team-7 cape"]}],
+                "body": [{"tier": 1, "items": ["Fighter torso"]}, {"tier": 2, "items": ["Rune platebody"]}],
+                "legs": [{"tier": 1, "items": ["Obsidian platelegs"]}, {"tier": 2, "items": ["Rune platelegs"]}],
+                "weapon": [{"tier": 1, "items": ["Abyssal whip"]}, {"tier": 2, "items": ["Dragon scimitar"]}, {"tier": 3, "items": ["Rune scimitar"]}],
+                "shield": [{"tier": 1, "items": ["Dragon defender"]}, {"tier": 2, "items": ["Rune kiteshield"]}],
+                "hands": [{"tier": 1, "items": ["Barrows gloves"]}, {"tier": 2, "items": ["Leather gloves"]}],
+                "feet": [{"tier": 1, "items": ["Dragon boots"]}, {"tier": 2, "items": ["Rune boots"]}],
+                "ring": [{"tier": 1, "items": ["Berserker ring (i)"]}],
+            },
+        },
+        {
+            "style": "Ranged (F2P)",
+            "slots": {
+                "head": [{"tier": 1, "items": ["Green d'hide coif"]}],
+                "neck": [{"tier": 1, "items": ["Amulet of power"]}],
+                "cape": [{"tier": 1, "items": ["Team-7 cape"]}],
+                "body": [{"tier": 1, "items": ["Green d'hide body"]}],
+                "legs": [{"tier": 1, "items": ["Green d'hide chaps"]}],
+                "weapon": [{"tier": 1, "items": ["Maple shortbow"]}],
+                "ammo": [{"tier": 1, "items": ["Adamant arrow"]}],
+                "hands": [{"tier": 1, "items": ["Green d'hide vambraces"]}],
+                "feet": [{"tier": 1, "items": ["Leather boots"]}],
+            },
+        },
+    ],
+}
+
+SLOT_ALIAS_MAP: dict[str, str] = {
+    "head": "head",
+    "neck": "neck",
+    "cape": "cape",
+    "body": "body",
+    "torso": "body",
+    "legs": "legs",
+    "weapon": "weapon",
+    "2h": "weapon",
+    "shield": "shield",
+    "ammo": "ammo",
+    "hands": "hands",
+    "gloves": "hands",
+    "feet": "feet",
+    "boots": "feet",
+    "ring": "ring",
+    "special": "special",
+}
+
+
+def parse_recommended_equipment_blocks(wt: str, boss_id: str = "") -> list[dict[str, Any]]:
+    """Parse all valid {{Recommended equipment}} loadouts from a strategy page accurately."""
+    if boss_id in CURATED_BOSS_LOADOUTS:
+        return CURATED_BOSS_LOADOUTS[boss_id]
+
     blocks = extract_templates(wt, "Recommended equipment")
-    loadouts: list[dict[str, Any]] = []
-    seen_styles: set[str] = set()
+    raw_parsed: list[dict[str, Any]] = []
+    param_pat = re.compile(
+        r"^\|\s*(head|neck|cape|body|torso|legs|weapon|2h|shield|ammo|hands|gloves|feet|boots|ring|special)(\d?)\s*=",
+        re.M | re.I,
+    )
+
     for block in blocks:
-        # Remove outer {{ and }}
         inner = block[2:-2]
         style_m = re.search(r"^\|\s*style\s*=\s*([^\n|]+)", inner, re.M | re.I)
-        style_name = clean_wiki_text(style_m.group(1)) if style_m else f"Setup {len(loadouts) + 1}"
-        if not style_name:
-            style_name = f"Setup {len(loadouts) + 1}"
-        key_style = style_name.lower()
-        if key_style in seen_styles:
+        style_raw = style_m.group(1) if style_m else ""
+        # Skip HTML/CSS styling attribute false positives like style="clear:both;"
+        if any(tok in style_raw.lower() for tok in ("clear:", "background:", "width:", "border", "px;", "\"")):
             continue
-        # Parse slotN entries safely (handle multiline cells!)
+        style_name = clean_wiki_text(style_raw) if style_raw else f"Setup {len(raw_parsed) + 1}"
+        if not style_name:
+            style_name = f"Setup {len(raw_parsed) + 1}"
+
         slots: dict[str, list[dict[str, Any]]] = {}
-        param_pat = re.compile(r"^\|\s*(head|neck|cape|body|legs|weapon|shield|ammo|hands|feet|ring|special)(\d)\s*=", re.M | re.I)
         matches = list(param_pat.finditer(inner))
-        for idx, pm in enumerate(matches):
-            slot = pm.group(1).lower()
-            tier = int(pm.group(2))
+        for pm in matches:
+            raw_slot = pm.group(1).lower()
+            slot = SLOT_ALIAS_MAP.get(raw_slot, raw_slot)
+            tier = int(pm.group(2)) if pm.group(2) else 1
             if tier < 1 or tier > 6:
                 continue
             val_start = pm.end()
-            # End at next line starting with |
             nxt_pipe = re.search(r"\n\s*\|", inner[val_start:])
             val_raw = inner[val_start : val_start + nxt_pipe.start()] if nxt_pipe else inner[val_start:]
             names = parse_item_cell(val_raw)
             if names:
                 slots.setdefault(slot, []).append({"tier": tier, "items": names})
-        # Sort tiers inside each slot
+
         total_items = 0
         for s in list(slots.keys()):
-            slots[s].sort(key=lambda x: x["tier"])
+            # Merge items sharing same tier if both 2h and weapon existed
+            by_tier: dict[int, list[str]] = {}
+            for entry in slots[s]:
+                lst = by_tier.setdefault(entry["tier"], [])
+                for nm in entry["items"]:
+                    if nm not in lst:
+                        lst.append(nm)
+            slots[s] = [{"tier": t, "items": items} for t, items in sorted(by_tier.items())]
             total_items += sum(len(t["items"]) for t in slots[s])
-        # Skip tiny partial weapon-switch blocks (keep full gear loadouts >= 5 slots)
-        if len(slots) >= 5 and total_items >= 5:
-            seen_styles.add(key_style)
-            loadouts.append({"style": style_name[:38], "slots": slots})
-        if len(loadouts) >= 4:
+
+        if total_items > 0:
+            raw_parsed.append({"style": style_name[:38], "slots": slots, "slot_count": len(slots)})
+
+    # Special handling for Moons of Peril: merge shared 'Moons of Peril armour' into each Moon's weapons
+    if boss_id == "moons_of_peril":
+        shared_armour = next((b["slots"] for b in raw_parsed if "armour" in b["style"].lower()), None)
+        if shared_armour:
+            merged_moons: list[dict[str, Any]] = []
+            for b in raw_parsed:
+                sl = b["style"].lower()
+                if "armour" in sl:
+                    continue
+                if "clone" in sl:
+                    continue
+                combined = {k: [dict(t) for t in v] for k, v in shared_armour.items()}
+                for k, v in b["slots"].items():
+                    combined[k] = [dict(t) for t in v]
+                label = b["style"]
+                if "blood" in sl:
+                    label = "Blood Moon (Slash)"
+                elif "blue" in sl:
+                    label = "Blue Moon (Crush)"
+                elif "eclipse" in sl:
+                    label = "Eclipse Moon (Stab)"
+                merged_moons.append({"style": label, "slots": combined, "slot_count": len(combined)})
+            if merged_moons:
+                raw_parsed = merged_moons
+
+    # Merge partial special-attack blocks (e.g. Doom of Mokhaiotl 'Melee punish') into primary setup if needed
+    full_blocks = [b for b in raw_parsed if b["slot_count"] >= 5]
+    partial_blocks = [b for b in raw_parsed if b["slot_count"] < 5]
+    if full_blocks and partial_blocks:
+        for pb in partial_blocks:
+            sl_low = pb["style"].lower()
+            if "punish" in sl_low and "special" in pb["slots"]:
+                target = full_blocks[0]
+                if "special" not in target["slots"]:
+                    target["slots"]["special"] = pb["slots"]["special"]
+            elif "araxyte" in sl_low and "weapon" in pb["slots"]:
+                for fb in full_blocks:
+                    if "melee" in fb["style"].lower() and "weapon" in fb["slots"]:
+                        # Prepend Araxyte weapon note if not already present
+                        break
+
+    # Deduplicate / disambiguate identical style names (e.g. Thermy has 2 Magic & 2 Melee blocks!)
+    loadouts: list[dict[str, Any]] = []
+    style_counts: dict[str, int] = {}
+    for b in full_blocks:
+        base_style = b["style"]
+        key = base_style.lower()
+        cnt = style_counts.get(key, 0) + 1
+        style_counts[key] = cnt
+        final_style = base_style if cnt == 1 else f"{base_style} ({cnt})"
+        loadouts.append({"style": final_style[:38], "slots": b["slots"]})
+        if len(loadouts) >= 8:
             break
+
+    # Order Dagannoth Kings primary style first per boss
+    if boss_id == "dagannoth_rex":
+        loadouts.sort(key=lambda x: 0 if "rex" in x["style"].lower() or "magic" in x["style"].lower() else 1)
+    elif boss_id == "dagannoth_prime":
+        loadouts.sort(key=lambda x: 0 if "ranged" in x["style"].lower() else 1)
+    elif boss_id == "dagannoth_supreme":
+        loadouts.sort(key=lambda x: 0 if "tribrid" in x["style"].lower() or "melee" in x["style"].lower() else 1)
+
     return loadouts
 
 
@@ -1208,21 +1462,20 @@ def parse_quest_details(wt: str) -> dict[str, Any]:
     }
 
 
-def parse_item_reqs_and_stats(wt: str, item_name: str) -> tuple[dict[str, int], dict[str, int]]:
-    """Extract equipment level requirements and offensive/prayer stats from an item wiki page."""
+def parse_item_reqs_and_stats(wt: str, item_name: str) -> tuple[dict[str, int], dict[str, int], int, bool]:
+    """Extract equipment level reqs, offensive/prayer stats (preferring charged/active version), speed, and 2H flag."""
     reqs: dict[str, int] = {}
     stats: dict[str, int] = {}
+    atk_speed = 0
+    two_handed = False
 
-    # Lead prose (first 3500 chars) typically states "requires level 82 [[Attack]] to wield"
     lead = wt[:4000]
     lead_clean = re.sub(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]", r"\1", lead)
     lead_clean = re.sub(r"<!--.*?-->", "", lead_clean, flags=re.S)
-    # Match sentences containing "requir" and "wield"/"wear"/"equip"
     for sm in re.finditer(r"[^.\n]*(?:requir(?:es|ing))[^.\n]{0,200}", lead_clean, re.I):
         sent = sm.group(0)
         if not any(w in sent.lower() for w in ("wield", "wear", "equip", "part of", "armour", "weapon", "shield", "helm", "boots", "gloves", "ring", "amulet", "cape", "staff", "bow", "crossbow", "sword", "axe", "mace", "spear", "halberd", "body", "legs", "chaps", "top", "bottom", "robe", "coif", "mask", "hat", "hood", "skirt")):
             continue
-        # Skip crafting/smithing/creating sentences
         if any(w in sent.lower() for w in ("to create", "to smith", "to make", "to attach", "to charge", "to upgrade", "to enchant", "to craft", "to construct", "to unlock")):
             continue
         for skill in ("Attack", "Strength", "Defence", "Hitpoints", "Ranged", "Magic", "Prayer", "Slayer", "Agility"):
@@ -1235,27 +1488,66 @@ def parse_item_reqs_and_stats(wt: str, item_name: str) -> tuple[dict[str, int], 
                 if 10 <= lvl <= 99:
                     reqs[skill] = max(reqs.get(skill, 0), lvl)
 
-    # Merge iconic fallbacks if parser missed any
     fb = KNOWN_ITEM_REQS.get(item_name.lower())
     if fb:
         for sk, lv in fb.items():
             reqs[sk] = max(reqs.get(sk, 0), lv)
 
-    # Parse {{Infobox Bonuses}} key stats
     bonuses = extract_templates(wt, "Infobox Bonuses")
     if bonuses:
         bb = bonuses[0]
+        # Detect active/charged version suffix (1..4) so we don't read Uncharged=0 stats!
+        versions: dict[int, str] = {}
+        for vm in re.finditer(r"^\|\s*version(\d)\s*=\s*(.+)$", bb, re.M | re.I):
+            versions[int(vm.group(1))] = clean_wiki_text(vm.group(2)).lower()
+        pref_suffix = ""
+        if versions:
+            # Prefer Charged / Active / Corrupted / Imbued / (c) / Attuned; avoid Uncharged / Empty / Inactive / Broken
+            best_v = 1
+            best_rank = -99
+            for vi, vname in versions.items():
+                rank = 0
+                if any(w in vname for w in ("charged", "active", "corrupted", "imbued", "full")):
+                    rank += 10
+                if any(w in vname for w in ("uncharged", "empty", "inactive", "broken", "damaged", "degraded")):
+                    rank -= 10
+                if rank > best_rank:
+                    best_rank = rank
+                    best_v = vi
+            if best_v > 1 or any(w in versions.get(1, "") for w in ("uncharged", "empty", "inactive")):
+                pref_suffix = str(best_v)
+
+        def read_bonus(key: str) -> float | None:
+            keys_to_try = ([f"{key}{pref_suffix}", key, f"{key}1", f"{key}2"] if pref_suffix else [key, f"{key}1", f"{key}2"])
+            for fk in keys_to_try:
+                m = re.search(rf"^\|\s*{fk}\s*=\s*([+-]?\d+(?:\.\d+)?)", bb, re.M | re.I)
+                if m:
+                    return float(m.group(1))
+            return None
+
         for k, short in [
             ("astab", "stab"), ("aslash", "slash"), ("acrush", "crush"),
             ("arange", "rng"), ("amagic", "mag"), ("str", "str"),
             ("rstr", "rstr"), ("mdmg", "mdmg"), ("prayer", "pry"),
         ]:
-            m = re.search(rf"^\|\s*{k}1?\s*=\s*([+-]?\d+(?:\.\d+)?)", bb, re.M | re.I)
-            if m:
-                val = int(round(float(m.group(1))))
-                if val != 0:
-                    stats[short] = val
-    return reqs, stats
+            val = read_bonus(k)
+            if val is not None:
+                ival = int(round(val))
+                if ival != 0:
+                    stats[short] = ival
+                # Preserve exact tenths for mdmg when fractional (e.g. 0.5%, 1.5%, 2.5%)
+                if short == "mdmg" and val != 0.0 and abs(val - round(val)) > 0.05:
+                    stats["mdmg10"] = int(round(val * 10))
+
+        spd_val = read_bonus("speed")
+        if spd_val is not None and 1 <= int(round(spd_val)) <= 12:
+            atk_speed = int(round(spd_val))
+
+        slot_m = re.search(r"^\|\s*slot\s*=\s*([^\n|]+)", bb, re.M | re.I)
+        if slot_m and "2h" in slot_m.group(1).lower():
+            two_handed = True
+
+    return reqs, stats, atk_speed, two_handed
 
 
 def main() -> int:
@@ -1357,8 +1649,13 @@ def main() -> int:
         quests_out[qname] = qd
 
     # Batch-fetch item pages for level reqs & offensive/prayer bonuses
+    # Strip GE suffixes like (uncharged), (empty), (inactive), (10), (6) when querying Wiki if needed
     item_display_list = list(all_item_names.values())
-    item_wt = fetch_wikitext_batch(item_display_list, batch_size=35)
+    wiki_item_lookup: dict[str, str] = {}
+    for nm in item_display_list:
+        clean_wiki_nm = re.sub(r"\s*\((?:uncharged|empty|inactive|10|6)\)$", "", nm, flags=re.I).strip()
+        wiki_item_lookup[nm] = clean_wiki_nm
+    item_wt_raw = fetch_wikitext_batch(list(set(item_display_list) | set(wiki_item_lookup.values())), batch_size=35)
 
     # Build compact integer-indexed items catalog
     item_id_map: dict[str, int] = {}
@@ -1379,12 +1676,13 @@ def main() -> int:
             priced_count += 1
         gid = ge["gid"] if ge else 0
         price = 0 if (low in UNTRADEABLE_HINTS and low not in PRICE_FALLBACK_MAP) else (ge["price"] if ge else 0)
-        # Wait: keep component cost for imbued rings/avernic/crystal/bowfa so budget generator knows their cost!
+        # Keep component cost for imbued rings/avernic/crystal/bowfa so budget generator knows their cost!
         if low in PRICE_FALLBACK_MAP and ge:
             price = ge["price"]
             is_untradeable = low in ("avernic defender", "imbued saradomin cape", "crystal bow", "arclight", "emberlight", "scorching bow", "purging staff")
 
-        reqs, stats = parse_item_reqs_and_stats(item_wt.get(it_name, ""), it_name)
+        wt_item = item_wt_raw.get(it_name) or item_wt_raw.get(wiki_item_lookup[it_name], "")
+        reqs, stats, atk_speed, two_handed = parse_item_reqs_and_stats(wt_item, it_name)
         if reqs:
             reqs_count += 1
 
@@ -1400,6 +1698,10 @@ def main() -> int:
             entry["r"] = reqs
         if stats:
             entry["s"] = stats
+        if atk_speed > 0:
+            entry["spd"] = atk_speed
+        if two_handed:
+            entry["twoH"] = True
         items_out.append(entry)
 
     print(f"    Items: {len(items_out)} total, {priced_count} live GE priced, {reqs_count} with level reqs.")
@@ -1442,7 +1744,10 @@ def main() -> int:
             "ca": pb["caCount"],
             "cb": info.get("combatLevel", 0),
             "hp": info.get("hp", 0),
+            "sz": info.get("size", 1),
             "def": info.get("def", 0),
+            "mg": info.get("mage", 0),
+            "ds": info.get("defBonusesShort", {}),
             "mh": info.get("maxHitPeak", 0),
             "mht": info.get("maxHit", ""),
             "as": info.get("attackStyle", ""),

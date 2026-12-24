@@ -7,11 +7,17 @@ import com.smolkat.bossdex.core.BossData
 import com.smolkat.bossdex.core.BossDatabase
 import com.smolkat.bossdex.core.BossEvaluation
 import com.smolkat.bossdex.core.BossRecommender
+import com.smolkat.bossdex.core.DpsCalc
+import com.smolkat.bossdex.core.DpsOptions
+import com.smolkat.bossdex.core.DpsResult
 import com.smolkat.bossdex.core.EquipSlot
 import com.smolkat.bossdex.core.GameMode
 import com.smolkat.bossdex.core.GeneratedLoadout
 import com.smolkat.bossdex.core.LoadoutGenerator
 import com.smolkat.bossdex.core.PlayerProfile
+import com.smolkat.bossdex.core.PrayerTier
+import com.smolkat.bossdex.core.PrayerUnlock
+import com.smolkat.bossdex.core.UpgradeRecommendation
 import java.util.concurrent.Executors
 
 class AppController(private val context: Context) {
@@ -77,6 +83,21 @@ class AppController(private val context: Context) {
     var lastPriceCount: Int = store.lastPriceCount
         private set
 
+    var dpsSlayerTask: Boolean = store.dpsSlayerTask
+        private set
+
+    var dpsUsePotions: Boolean = store.dpsUsePotions
+        private set
+
+    var dpsPrayerTier: PrayerTier = store.dpsPrayerTier
+        private set
+
+    var ownedPrayers: MutableSet<PrayerUnlock> = store.loadOwnedPrayers()
+        private set
+
+    var liveGePrices: Map<Int, Long> = emptyMap()
+        private set
+
     var isBusyHiscores: Boolean = false
         private set
 
@@ -99,9 +120,11 @@ class AppController(private val context: Context) {
     fun initialize() {
         executor.execute {
             val loaded = BossDataStore.load(context)
+            val prices = BossDataStore.loadPriceOverrides(context)
             val evals = BossRecommender.rankForPlayer(loaded, profile, completedQuests)
             mainHandler.post {
                 db = loaded
+                liveGePrices = prices
                 cachedEvals = evals
                 if (db.bossById(selectedBossId) == null && db.bosses.isNotEmpty()) {
                     selectedBossId = db.bosses.firstOrNull { it.id == "vorkath" }?.id ?: db.bosses.first().id
@@ -142,6 +165,54 @@ class AppController(private val context: Context) {
         respectLevels = respect
         store.respectLevels = respect
         notifyChanged()
+    }
+
+    fun toggleDpsSlayerTask() {
+        dpsSlayerTask = !dpsSlayerTask
+        store.dpsSlayerTask = dpsSlayerTask
+        notifyChanged()
+    }
+
+    fun toggleDpsPotions() {
+        dpsUsePotions = !dpsUsePotions
+        store.dpsUsePotions = dpsUsePotions
+        notifyChanged()
+    }
+
+    fun cycleDpsPrayerTier() {
+        dpsPrayerTier = when (dpsPrayerTier) {
+            PrayerTier.BIS -> PrayerTier.MID
+            PrayerTier.MID -> PrayerTier.NONE
+            PrayerTier.NONE -> PrayerTier.BIS
+        }
+        store.dpsPrayerTier = dpsPrayerTier
+        notifyChanged()
+    }
+
+    fun toggleOwnedPrayer(unlock: PrayerUnlock) {
+        if (!ownedPrayers.add(unlock)) {
+            ownedPrayers.remove(unlock)
+        }
+        store.saveOwnedPrayers(ownedPrayers)
+        notifyChanged()
+    }
+
+    fun currentDpsOptions(): DpsOptions = DpsOptions(
+        onSlayerTask = dpsSlayerTask,
+        usePotions = dpsUsePotions,
+        prayerTier = dpsPrayerTier,
+        ownedPrayers = ownedPrayers
+    )
+
+    fun currentDps(loadout: GeneratedLoadout? = currentLoadout()): DpsResult? {
+        val gen = loadout ?: return null
+        val equipped = gen.selections.mapValues { it.value.selected.item }
+        return DpsCalc.calculate(gen.boss, gen.style, equipped, profile, currentDpsOptions())
+    }
+
+    fun currentUpgradeRankings(loadout: GeneratedLoadout? = currentLoadout()): List<UpgradeRecommendation> {
+        val gen = loadout ?: return emptyList()
+        return DpsCalc.rankUpgrades(gen, db, profile, currentDpsOptions(), respectLevels, liveGePrices)
     }
 
     fun setTheme(mode: ThemeMode) {
@@ -307,6 +378,7 @@ class AppController(private val context: Context) {
                 store.lastPriceCount = prices.size
                 mainHandler.post {
                     db = updated
+                    liveGePrices = prices
                     lastPriceSyncMs = now
                     lastPriceCount = prices.size
                     isBusyPrices = false

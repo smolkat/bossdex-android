@@ -179,7 +179,7 @@ class BossDetailScreen(
         }
         if (boss.loadouts.isNotEmpty()) {
             actions.addView(
-                UiTheme.pillButton(context, "Gear Loadout", palette, primary = true) { onOpenLoadout(boss.id) },
+                UiTheme.pillButton(context, "GearDex", palette, primary = true) { onOpenLoadout(boss.id) },
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f).apply {
                     rightMargin = UiTheme.dp(context, 8f)
                 }

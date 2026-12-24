@@ -96,8 +96,15 @@ data class GearItem(
     val price: Long,
     val tradeable: Boolean,
     val reqs: Map<String, Int>,
-    val stats: Map<String, Int>
+    val stats: Map<String, Int>,
+    val attackSpeed: Int = 0,
+    val twoHanded: Boolean = false
 ) {
+    fun stat(key: String): Int = stats[key] ?: 0
+
+    fun magicDamagePct(): Double =
+        stats["mdmg10"]?.let { it / 10.0 } ?: (stats["mdmg"]?.toDouble() ?: 0.0)
+
     fun meetsLevelReqs(profile: PlayerProfile): Boolean {
         if (!profile.isImported || reqs.isEmpty()) return true
         return reqs.all { (skill, needed) -> profile.levelOf(skill) >= needed }
@@ -223,7 +230,10 @@ data class BossData(
     val loadouts: List<GearLoadout>,
     val moneyMaking: MoneyMakingInfo? = null,
     val pet: BossPet? = null,
-    val drops: List<BossDrop> = emptyList()
+    val drops: List<BossDrop> = emptyList(),
+    val size: Int = 1,
+    val mageLevel: Int = 0,
+    val defBonuses: Map<String, Int> = emptyMap()
 ) {
     val wikiUrl: String
         get() = "https://oldschool.runescape.wiki/w/" + wikiTitle.replace(' ', '_')

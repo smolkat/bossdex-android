@@ -120,7 +120,9 @@ object BossDataStore {
                 price = o.optLong("p", 0L),
                 tradeable = o.optBoolean("t", true),
                 reqs = parseIntMap(o.optJSONObject("r")),
-                stats = parseIntMap(o.optJSONObject("s"))
+                stats = parseIntMap(o.optJSONObject("s")),
+                attackSpeed = o.optInt("spd", 0),
+                twoHanded = o.optBoolean("twoH", false)
             )
         }
 
@@ -256,7 +258,10 @@ object BossDataStore {
                     loadouts = loadouts,
                     moneyMaking = moneyMaking,
                     pet = pet,
-                    drops = drops
+                    drops = drops,
+                    size = o.optInt("sz", 1),
+                    mageLevel = o.optInt("mg", 0),
+                    defBonuses = parseIntMap(o.optJSONObject("ds"))
                 )
             )
         }

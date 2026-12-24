@@ -40,7 +40,7 @@ object LoadoutGenerator {
                     val item = db.items[itemId] ?: continue
                     val owned = itemId in ownedItemIds
                     val meets = !respectLevels || item.meetsLevelReqs(profile)
-                    val effCost = if (owned || !item.tradeable) 0L else item.price.coerceAtLeast(0L)
+                    val effCost = if (owned || (!item.tradeable && item.price <= 0L)) 0L else item.price.coerceAtLeast(0L)
                     cands.add(SlotCandidate(item, tierIdx + 1, owned, meets, effCost))
                 }
             }
@@ -64,7 +64,7 @@ object LoadoutGenerator {
                             tier = 0,
                             owned = owned,
                             meetsReqs = !respectLevels || item.meetsLevelReqs(profile),
-                            effectiveCost = if (owned || !item.tradeable) 0L else item.price.coerceAtLeast(0L)
+                            effectiveCost = if (owned || (!item.tradeable && item.price <= 0L)) 0L else item.price.coerceAtLeast(0L)
                         )
                     }
                 if (forced != null) {
@@ -92,6 +92,11 @@ object LoadoutGenerator {
             }
         }
 
+        // If baseline weapon is 2H and shield isn't locked, free the shield slot immediately
+        if (chosen[EquipSlot.WEAPON]?.item?.twoHanded == true && EquipSlot.SHIELD !in lockedSlots) {
+            chosen.remove(EquipSlot.SHIELD)
+        }
+
         // 3. Greedy upgrade loop: repeatedly spend remaining budget on the best
         // value-per-GP upgrade (heavily prioritizing Weapon, Neck, Shield, Ring, Cape).
         var spent = chosen.values.sumOf { it.effectiveCost }
@@ -102,15 +107,23 @@ object LoadoutGenerator {
             var bestSlot: EquipSlot? = null
             var bestCand: SlotCandidate? = null
             var bestScore = -1.0
+            val curWeapon2H = chosen[EquipSlot.WEAPON]?.item?.twoHanded == true
 
             for ((slot, cands) in candidatesBySlot) {
                 if (slot in lockedSlots) continue
+                if (slot == EquipSlot.SHIELD && curWeapon2H) continue
                 val cur = chosen[slot] ?: continue
                 val eligible = cands.filter { it.meetsReqs }
                 for (cand in eligible) {
                     // Only consider strict tier improvements OR equal-tier owned items
                     if (cand.tier >= cur.tier && !(cand.tier == cur.tier && cand.owned && !cur.owned)) continue
-                    val deltaCost = cand.effectiveCost - cur.effectiveCost
+                    val shieldRefund = if (
+                        slot == EquipSlot.WEAPON && cand.item.twoHanded && !curWeapon2H &&
+                        EquipSlot.SHIELD !in lockedSlots
+                    ) {
+                        chosen[EquipSlot.SHIELD]?.effectiveCost ?: 0L
+                    } else 0L
+                    val deltaCost = cand.effectiveCost - cur.effectiveCost - shieldRefund
                     if (deltaCost > remaining) continue
                     // Always prefer unowned->owned free upgrade
                     val score = if (deltaCost <= 0L) {
@@ -130,7 +143,11 @@ object LoadoutGenerator {
 
             if (bestSlot == null || bestCand == null) break
             val prev = chosen[bestSlot]!!
-            spent += (bestCand.effectiveCost - prev.effectiveCost)
+            var shieldRefund = 0L
+            if (bestSlot == EquipSlot.WEAPON && bestCand.item.twoHanded && EquipSlot.SHIELD !in lockedSlots) {
+                shieldRefund = chosen.remove(EquipSlot.SHIELD)?.effectiveCost ?: 0L
+            }
+            spent += (bestCand.effectiveCost - prev.effectiveCost - shieldRefund)
             chosen[bestSlot] = bestCand
         }
 

@@ -27,7 +27,7 @@ class MainActivity : Activity(), AppController.Listener {
     private enum class Tab(val label: String, val iconRes: Int) {
         BOSSES("Bosses", R.drawable.ic_nav_bosses),
         PROGRESS("Progress", R.drawable.ic_nav_progress),
-        LOADOUT("Loadout", R.drawable.ic_nav_loadout),
+        LOADOUT("GearDex", R.drawable.ic_nav_loadout),
         PROFILE("Profile", R.drawable.ic_nav_profile)
     }
 
