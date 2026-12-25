@@ -10,9 +10,11 @@ object LoadoutGenerator {
 
     /**
      * Generates an optimal gear loadout for a boss style respecting:
+     *  - Attack style compatibility (Melee / Ranged / Magic) & boss weakness
      *  - Budget GP (owned items cost 0 GP!)
      *  - Player skill requirements (when respectLevels == true)
      *  - Manual per-slot overrides/locks (switchable in the interactive equipment grid)
+     *  - Two-handed weapon / shield slot freeing and cost refund
      *
      * Uses a greedy marginal-upgrade-value-per-GP optimizer starting from the
      * best free/owned/cheapest eligible option in each slot.
@@ -25,27 +27,47 @@ object LoadoutGenerator {
         budgetGp: Long,
         ownedItemIds: Set<Int>,
         slotOverrides: Map<EquipSlot, Int> = emptyMap(),
-        respectLevels: Boolean = true
+        respectLevels: Boolean = true,
+        combatStyle: CombatStyle? = null,
+        isCurated: Boolean = true,
+        weaknessNote: String = ""
     ): GeneratedLoadout {
+        val resolvedStyle = combatStyle ?: StyleGearClassifier.classifyLoadoutStyle(loadout, db)
+        val resolvedWeakNote = weaknessNote.ifEmpty {
+            resolvedStyle?.let { StyleGearClassifier.bossWeaknessNote(boss, it) } ?: ""
+        }
         val candidatesBySlot = linkedMapOf<EquipSlot, List<SlotCandidate>>()
 
-        // 1. Expand all tier candidates per slot (deduplicating items, keeping best tier)
+        // 1. Expand all tier candidates per slot (filtering cross-style items when style is known)
         for (slot in DISPLAY_SLOT_ORDER) {
             val tierLists = loadout.slots[slot] ?: continue
             val seen = mutableSetOf<Int>()
             val cands = mutableListOf<SlotCandidate>()
+            val fallbackCands = mutableListOf<SlotCandidate>()
             tierLists.forEachIndexed { tierIdx, ids ->
                 for (itemId in ids) {
                     if (!seen.add(itemId)) continue
                     val item = db.items[itemId] ?: continue
+                    if (StyleGearClassifier.isPlaceholder(item)) continue
                     val owned = itemId in ownedItemIds
                     val meets = !respectLevels || item.meetsLevelReqs(profile)
                     val effCost = if (owned || (!item.tradeable && item.price <= 0L)) 0L else item.price.coerceAtLeast(0L)
-                    cands.add(SlotCandidate(item, tierIdx + 1, owned, meets, effCost))
+                    val cand = SlotCandidate(item, tierIdx + 1, owned, meets, effCost)
+                    fallbackCands.add(cand)
+                    if (resolvedStyle == null || resolvedStyle in StyleGearClassifier.itemStyles(item, slot)) {
+                        cands.add(cand)
+                    }
                 }
             }
-            if (cands.isNotEmpty()) {
-                candidatesBySlot[slot] = cands
+            val finalCands = if (cands.isNotEmpty()) cands else fallbackCands
+            if (finalCands.isNotEmpty()) {
+                val sorted = if (resolvedStyle != null) {
+                    finalCands.sortedWith(
+                        compareBy<SlotCandidate> { it.tier }
+                            .thenByDescending { StyleGearClassifier.styleItemScore(it.item, slot, resolvedStyle, boss) }
+                    )
+                } else finalCands
+                candidatesBySlot[slot] = sorted
             }
         }
 
@@ -76,14 +98,33 @@ object LoadoutGenerator {
 
             // Eligible items (meet level reqs, or fall back to all if nothing eligible)
             val eligible = cands.filter { it.meetsReqs }.ifEmpty { cands }
-            // Best owned tradeable/untradeable option
-            val bestOwned = eligible.filter { it.owned }.minByOrNull { it.tier }
+            // Best owned tradeable/untradeable option (tier first, then style/weakness score)
+            val bestOwned = eligible
+                .filter { it.owned }
+                .minWithOrNull(
+                    compareBy<SlotCandidate> { it.tier }
+                        .thenByDescending { cand ->
+                            resolvedStyle?.let { StyleGearClassifier.styleItemScore(cand.item, slot, it, boss) } ?: 0.0
+                        }
+                )
             // Cheapest tradeable option (cost > 0 or 0)
             val cheapestTradeable = eligible
                 .filter { it.item.tradeable }
-                .minWithOrNull(compareBy<SlotCandidate> { it.effectiveCost }.thenBy { it.tier })
+                .minWithOrNull(
+                    compareBy<SlotCandidate> { it.effectiveCost }
+                        .thenBy { it.tier }
+                        .thenByDescending { cand ->
+                            resolvedStyle?.let { StyleGearClassifier.styleItemScore(cand.item, slot, it, boss) } ?: 0.0
+                        }
+                )
             // Best untradeable fallback (e.g. if slot only has untradeables like Ava's or Fire cape)
-            val bestAny = eligible.minWithOrNull(compareBy<SlotCandidate> { it.effectiveCost }.thenBy { it.tier })
+            val bestAny = eligible.minWithOrNull(
+                compareBy<SlotCandidate> { it.effectiveCost }
+                    .thenBy { it.tier }
+                    .thenByDescending { cand ->
+                        resolvedStyle?.let { StyleGearClassifier.styleItemScore(cand.item, slot, it, boss) } ?: 0.0
+                    }
+            )
 
             chosen[slot] = when {
                 bestOwned != null -> bestOwned
@@ -127,11 +168,17 @@ object LoadoutGenerator {
                     if (deltaCost > remaining) continue
                     // Always prefer unowned->owned free upgrade
                     val score = if (deltaCost <= 0L) {
-                        1_000_000_000.0 * (cur.tier - cand.tier + 1) * slot.upgradeWeight
+                        val tieBoost = resolvedStyle?.let {
+                            StyleGearClassifier.styleItemScore(cand.item, slot, it, boss) * 0.01
+                        } ?: 0.0
+                        1_000_000_000.0 * (cur.tier - cand.tier + 1) * slot.upgradeWeight + tieBoost
                     } else {
                         val tierGain = (cur.tier - cand.tier).coerceAtLeast(1).toDouble()
+                        val styleBoost = if (resolvedStyle != null) {
+                            1.0 + (StyleGearClassifier.styleItemScore(cand.item, slot, resolvedStyle, boss).coerceAtLeast(0.0) / 1500.0)
+                        } else 1.0
                         // Reward big tier jumps in high-impact slots, smooth out over cost
-                        (tierGain * slot.upgradeWeight * 1_000_000.0) / (deltaCost.toDouble() + 250_000.0)
+                        (tierGain * slot.upgradeWeight * styleBoost * 1_000_000.0) / (deltaCost.toDouble() + 250_000.0)
                     }
                     if (score > bestScore) {
                         bestScore = score
@@ -200,6 +247,9 @@ object LoadoutGenerator {
         return GeneratedLoadout(
             boss = boss,
             style = loadout.style,
+            combatStyle = resolvedStyle,
+            isCurated = isCurated,
+            weaknessNote = resolvedWeakNote,
             selections = selections,
             totalValueGp = totalValue,
             toBuyGp = toBuy,

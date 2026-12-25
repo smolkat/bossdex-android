@@ -13,6 +13,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.smolkat.bossdex.core.CombatCalc
+import com.smolkat.bossdex.core.CombatStyle
 import com.smolkat.bossdex.core.DpsCalc
 import com.smolkat.bossdex.core.DpsResult
 import com.smolkat.bossdex.core.EquipSlot
@@ -20,6 +21,7 @@ import com.smolkat.bossdex.core.GeneratedLoadout
 import com.smolkat.bossdex.core.LoadoutGenerator
 import com.smolkat.bossdex.core.PrayerUnlock
 import com.smolkat.bossdex.core.SlotSelection
+import com.smolkat.bossdex.core.StyleGearClassifier
 import com.smolkat.bossdex.core.UpgradeRecommendation
 import com.smolkat.bossdex.data.AppController
 import kotlin.math.roundToInt
@@ -54,6 +56,7 @@ class LoadoutScreen(
         val sig = buildString {
             append(controller.isReady).append('|')
             append(boss?.id).append('|')
+            append(controller.selectedCombatStyle.name).append('|')
             append(controller.selectedLoadoutStyleIdx).append('|')
             append(controller.budgetGp).append('|')
             append(controller.respectLevels).append('|')
@@ -108,36 +111,145 @@ class LoadoutScreen(
             bottomMargin = UiTheme.dp(context, 10f)
         })
 
-        if (boss.loadouts.isEmpty()) {
-            val empty = UiTheme.card(context, palette)
-            empty.addView(UiTheme.label(context, "No custom gear loadout for ${boss.name}", 15f, palette.textPrimary, bold = true))
-            empty.addView(UiTheme.label(context, "This encounter either forbids bringing gear (like The Gauntlet) or uses basic F2P equipment. Tap below for the strategy guide.", 13f, palette.textSecondary).apply {
-                setPadding(0, UiTheme.dp(context, 6f), 0, UiTheme.dp(context, 12f))
-            })
-            empty.addView(UiTheme.pillButton(context, "Open Boss Guide", palette) { onOpenBoss(boss.id) })
-            content.addView(empty)
-            return
-        }
+        if (StyleGearClassifier.isCombatGearBoss(boss)) {
+            val styleTabs = controller.styleTabsFor(boss)
+            val activeStyle = controller.selectedCombatStyle
+            val activeVariants = styleTabs[activeStyle] ?: emptyList()
 
-        // 2. Combat Style Tabs
-        val styleScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            clipToPadding = false
-        }
-        val styleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val safeStyleIdx = controller.selectedLoadoutStyleIdx.coerceIn(0, boss.loadouts.lastIndex)
-        boss.loadouts.forEachIndexed { idx, lo ->
-            val chip = UiTheme.chip(context, lo.style, idx == safeStyleIdx, palette, sizeSp = 12f, padH = 13f, padV = 7f) {
-                controller.selectLoadoutStyle(idx)
+            // 2. Separate Melee / Ranged / Magic Attack Style Tabs
+            val tabBar = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = UiTheme.roundedBg(
+                    palette.surface,
+                    UiTheme.dp(context, 14f).toFloat(),
+                    palette.border,
+                    UiTheme.dp(context, 1f).coerceAtLeast(1)
+                )
+                setPadding(UiTheme.dp(context, 4f), UiTheme.dp(context, 4f), UiTheme.dp(context, 4f), UiTheme.dp(context, 4f))
             }
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            if (idx > 0) lp.leftMargin = UiTheme.dp(context, 7f)
-            styleRow.addView(chip, lp)
+            CombatStyle.entries.forEachIndexed { idx, style ->
+                val variants = styleTabs[style] ?: emptyList()
+                val isSelected = style == activeStyle
+                val hasCurated = variants.any { it.isCurated }
+                val weakNote = variants.firstOrNull()?.weaknessNote ?: ""
+                val styleCol = style.colorHex.toInt()
+                val tab = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = if (isSelected) {
+                        UiTheme.roundedBg(
+                            UiTheme.withAlpha(styleCol, 38),
+                            UiTheme.dp(context, 10f).toFloat(),
+                            UiTheme.withAlpha(styleCol, 150),
+                            UiTheme.dp(context, 1f).coerceAtLeast(1)
+                        )
+                    } else {
+                        UiTheme.rippleBg(0, UiTheme.withAlpha(styleCol, 28), UiTheme.dp(context, 10f).toFloat())
+                    }
+                    setPadding(UiTheme.dp(context, 6f), UiTheme.dp(context, 8f), UiTheme.dp(context, 6f), UiTheme.dp(context, 8f))
+                    setOnClickListener { controller.selectCombatStyle(style) }
+                }
+                tab.addView(
+                    UiTheme.label(
+                        context,
+                        style.label,
+                        13.5f,
+                        if (isSelected) styleCol else palette.textPrimary,
+                        bold = isSelected,
+                        maxLines = 1
+                    ).apply { gravity = Gravity.CENTER }
+                )
+                val subTxt = when {
+                    weakNote.isNotEmpty() -> weakNote.substringBefore(" • ").take(12)
+                    hasCurated -> "Wiki"
+                    else -> "Tiered"
+                }
+                tab.addView(
+                    UiTheme.label(
+                        context,
+                        subTxt,
+                        9.5f,
+                        if (isSelected) UiTheme.withAlpha(styleCol, 220) else palette.textMuted,
+                        bold = hasCurated && isSelected,
+                        maxLines = 1
+                    ).apply { gravity = Gravity.CENTER }
+                )
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                if (idx > 0) lp.leftMargin = UiTheme.dp(context, 4f)
+                tabBar.addView(tab, lp)
+            }
+            content.addView(tabBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiTheme.dp(context, if (activeVariants.size > 1) 8f else 6f)
+            })
+
+            // 2b. Optional variant chips when a style has multiple Wiki setups
+            if (activeVariants.size > 1) {
+                val styleScroll = HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    clipToPadding = false
+                }
+                val styleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                val safeStyleIdx = controller.selectedLoadoutStyleIdx.coerceIn(0, activeVariants.lastIndex)
+                activeVariants.forEachIndexed { idx, v ->
+                    val chip = UiTheme.chip(context, v.label, idx == safeStyleIdx, palette, sizeSp = 11.5f, padH = 12f, padV = 6f) {
+                        controller.selectLoadoutStyle(idx)
+                    }
+                    val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    if (idx > 0) lp.leftMargin = UiTheme.dp(context, 7f)
+                    styleRow.addView(chip, lp)
+                }
+                styleScroll.addView(styleRow)
+                content.addView(styleScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = UiTheme.dp(context, 6f)
+                })
+            }
+
+            // 2c. Concise style metadata line
+            val curVariant = activeVariants.getOrNull(controller.selectedLoadoutStyleIdx.coerceIn(0, (activeVariants.size - 1).coerceAtLeast(0)))
+            if (curVariant != null) {
+                val metaParts = mutableListOf<String>()
+                metaParts.add(if (curVariant.isCurated) "Wiki-curated ${activeStyle.label}" else "Auto-tiered ${activeStyle.label} setup")
+                if (curVariant.weaknessNote.isNotEmpty()) metaParts.add(curVariant.weaknessNote)
+                if (!curVariant.isCurated) {
+                    val curatedLabels = CombatStyle.entries.filter { st -> styleTabs[st]?.any { it.isCurated } == true }.map { it.label }
+                    if (curatedLabels.isNotEmpty()) metaParts.add("Wiki favors ${curatedLabels.joinToString("/")}")
+                }
+                content.addView(UiTheme.label(context, metaParts.joinToString(" • "), 11f, palette.textMuted, maxLines = 1).apply {
+                    setPadding(UiTheme.dp(context, 4f), 0, 0, UiTheme.dp(context, 10f))
+                })
+            }
+        } else {
+            if (boss.loadouts.isEmpty()) {
+                val empty = UiTheme.card(context, palette)
+                empty.addView(UiTheme.label(context, "No custom gear loadout for ${boss.name}", 15f, palette.textPrimary, bold = true))
+                empty.addView(UiTheme.label(context, "This encounter forbids bringing outside gear (like The Gauntlet). Tap below for the strategy guide.", 13f, palette.textSecondary).apply {
+                    setPadding(0, UiTheme.dp(context, 6f), 0, UiTheme.dp(context, 12f))
+                })
+                empty.addView(UiTheme.pillButton(context, "Open Boss Guide", palette) { onOpenBoss(boss.id) })
+                content.addView(empty)
+                return
+            }
+
+            // Skilling / utility boss tabs
+            val styleScroll = HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+            }
+            val styleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            val safeStyleIdx = controller.selectedLoadoutStyleIdx.coerceIn(0, boss.loadouts.lastIndex)
+            boss.loadouts.forEachIndexed { idx, lo ->
+                val chip = UiTheme.chip(context, lo.style, idx == safeStyleIdx, palette, sizeSp = 12f, padH = 13f, padV = 7f) {
+                    controller.selectLoadoutStyle(idx)
+                }
+                val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                if (idx > 0) lp.leftMargin = UiTheme.dp(context, 7f)
+                styleRow.addView(chip, lp)
+            }
+            styleScroll.addView(styleRow)
+            content.addView(styleScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiTheme.dp(context, 12f)
+            })
         }
-        styleScroll.addView(styleRow)
-        content.addView(styleScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = UiTheme.dp(context, 12f)
-        })
 
         // 3. Budget Card
         val budgetCard = UiTheme.card(context, palette, padDp = 12f)
@@ -361,7 +473,7 @@ class LoadoutScreen(
         val hasLocks = gen.selections.values.any { it.locked }
         btnRow.addView(
             UiTheme.chip(context, if (hasLocks) "Reset Locks" else "Boss Guide", false, palette, 11.5f, 12f, 6f) {
-                if (hasLocks) controller.clearOverrides(gen.boss.id, gen.style) else onOpenBoss(gen.boss.id)
+                if (hasLocks) controller.clearOverrides(gen.boss.id, controller.currentStyleKey(gen)) else onOpenBoss(gen.boss.id)
             },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         )
@@ -621,7 +733,7 @@ class LoadoutScreen(
         if (sel.locked) {
             dlgView.addView(
                 UiTheme.pillButton(context, "Reset Slot to Auto Best", palette, primary = false) {
-                    controller.overrideSlot(gen.boss.id, gen.style, sel.slot, null)
+                    controller.overrideSlot(gen.boss.id, controller.currentStyleKey(gen), sel.slot, null)
                     dialog?.dismiss()
                 },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -662,7 +774,7 @@ class LoadoutScreen(
                 )
                 setPadding(UiTheme.dp(context, 12f), UiTheme.dp(context, 10f), UiTheme.dp(context, 10f), UiTheme.dp(context, 10f))
                 setOnClickListener {
-                    controller.overrideSlot(gen.boss.id, gen.style, sel.slot, cand.item.id)
+                    controller.overrideSlot(gen.boss.id, controller.currentStyleKey(gen), sel.slot, cand.item.id)
                     dialog?.dismiss()
                 }
             }
@@ -713,7 +825,9 @@ class LoadoutScreen(
     }
 
     private fun showBossPickerDialog(palette: Palette) {
-        val bossesWithGear = controller.db.bosses.filter { it.loadouts.isNotEmpty() }.sortedBy { it.name }
+        val bossesWithGear = controller.db.bosses
+            .filter { StyleGearClassifier.isCombatGearBoss(it) || it.loadouts.isNotEmpty() }
+            .sortedBy { it.name }
         val wrap = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.surface)

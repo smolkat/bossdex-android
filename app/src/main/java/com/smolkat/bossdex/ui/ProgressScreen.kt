@@ -10,6 +10,7 @@ import com.smolkat.bossdex.core.BossRecommender
 import com.smolkat.bossdex.core.CombatCalc
 import com.smolkat.bossdex.core.ProgressionTier
 import com.smolkat.bossdex.core.ReadinessStatus
+import com.smolkat.bossdex.core.StyleGearClassifier
 import com.smolkat.bossdex.data.AppController
 
 class ProgressScreen(
@@ -94,7 +95,7 @@ class ProgressScreen(
                     rightMargin = UiTheme.dp(context, 8f)
                 }
             )
-            if (next.boss.loadouts.isNotEmpty()) {
+            if (StyleGearClassifier.isCombatGearBoss(next.boss) || next.boss.loadouts.isNotEmpty()) {
                 btnRow.addView(
                     UiTheme.pillButton(context, "Build Loadout", palette, primary = false) { onOpenLoadout(next.boss.id) },
                     LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)

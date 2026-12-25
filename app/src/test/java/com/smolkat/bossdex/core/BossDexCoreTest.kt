@@ -336,4 +336,111 @@ class BossDexCoreTest {
         assertEquals("Twisted bow", tbowGen.selections[EquipSlot.WEAPON]?.selected?.item?.name)
         assertNull(tbowGen.selections[EquipSlot.SHIELD])
     }
+
+    @Test
+    fun styleClassifierSeparatesMeleeRangedMagicAndFiltersHybridTiers() {
+        val items = mapOf(
+            1 to GearItem(1, "Scythe of vitur (uncharged)", 22486, 1_200_000_000L, true, mapOf("Attack" to 80, "Strength" to 80), emptyMap(), attackSpeed = 5, twoHanded = true),
+            2 to GearItem(2, "Tumeken's shadow (uncharged)", 27277, 800_000_000L, true, mapOf("Magic" to 85), mapOf("mag" to 35), attackSpeed = 5, twoHanded = true),
+            3 to GearItem(3, "Twisted bow", 20997, 1_500_000_000L, true, mapOf("Ranged" to 85), emptyMap(), attackSpeed = 5, twoHanded = true),
+            4 to GearItem(4, "Torva platebody", 26384, 300_000_000L, true, mapOf("Defence" to 80), mapOf("str" to 6)),
+            5 to GearItem(5, "Masori body (f)", 27238, 150_000_000L, true, mapOf("Ranged" to 80, "Defence" to 80), mapOf("rng" to 43, "rstr" to 4)),
+            6 to GearItem(6, "Ancestral robe top", 21021, 90_000_000L, true, mapOf("Magic" to 75, "Defence" to 65), mapOf("mag" to 35, "mdmg" to 3)),
+            7 to GearItem(7, "Bandos chestplate", 11832, 30_000_000L, true, mapOf("Defence" to 65), mapOf("str" to 4)),
+            8 to GearItem(8, "Dragon hunter lance", 22978, 42_000_000L, true, mapOf("Attack" to 78), mapOf("stab" to 85, "str" to 70), attackSpeed = 4),
+            9 to GearItem(9, "Dragon hunter crossbow", 21012, 30_000_000L, true, mapOf("Ranged" to 70), mapOf("rng" to 95), attackSpeed = 5),
+            10 to GearItem(10, "Salve amulet(ei)", 12018, 0L, false, emptyMap(), emptyMap()),
+            11 to GearItem(11, "Osmumten's fang", 26219, 12_000_000L, true, mapOf("Attack" to 82), mapOf("stab" to 105, "str" to 103), attackSpeed = 5),
+            12 to GearItem(12, "Rune scimitar", 1333, 15_000L, true, mapOf("Attack" to 40), mapOf("slash" to 45, "str" to 44), attackSpeed = 4),
+            13 to GearItem(13, "Maple shortbow", 853, 200L, true, mapOf("Ranged" to 30), emptyMap(), attackSpeed = 3, twoHanded = true),
+            14 to GearItem(14, "Staff of earth", 1385, 1_500L, true, emptyMap(), mapOf("mag" to 10), attackSpeed = 4),
+            15 to GearItem(15, "Barrows gloves", 7462, 0L, false, emptyMap(), mapOf("stab" to 12, "slash" to 12, "crush" to 12, "rng" to 12, "mag" to 6, "str" to 12)),
+            16 to GearItem(16, "Dragon arrow", 11212, 1_800L, true, emptyMap(), mapOf("rstr" to 60)),
+            17 to GearItem(17, "Rada's blessing 4", 22947, 0L, false, emptyMap(), mapOf("pry" to 2)),
+            18 to GearItem(18, "Abyssal whip", 4151, 700_000L, true, mapOf("Attack" to 70), mapOf("slash" to 82, "str" to 82), attackSpeed = 4),
+            19 to GearItem(19, "Sanguinesti staff (uncharged)", 22481, 40_000_000L, true, mapOf("Magic" to 75), mapOf("mag" to 25), attackSpeed = 4)
+        )
+
+        val setup1 = GearLoadout(
+            style = "Setup 1",
+            slots = mapOf(
+                EquipSlot.WEAPON to listOf(listOf(2), listOf(19)),
+                EquipSlot.BODY to listOf(listOf(6)),
+                EquipSlot.HANDS to listOf(listOf(15))
+            )
+        )
+        val mixedRanged = GearLoadout(
+            style = "Ranged",
+            slots = mapOf(
+                EquipSlot.WEAPON to listOf(listOf(1, 2, 3)),
+                EquipSlot.BODY to listOf(listOf(4, 5, 6)),
+                EquipSlot.AMMO to listOf(listOf(16, 17)),
+                EquipSlot.HANDS to listOf(listOf(15))
+            )
+        )
+        val colosseum = BossData(
+            id = "colosseum", name = "Fortis Colosseum", wikiTitle = "Fortis Colosseum",
+            strategyTitle = "Fortis Colosseum/Strategies", hiscoreName = "Sol Heredit",
+            category = "Minigame", tier = ProgressionTier.MASTER, order = 69, location = "Varlamore",
+            members = true, soloable = true, groupRec = false, caCount = 12, combatLevel = 0, hp = 0,
+            defLevel = 0, maxHit = 0, maxHitText = "", attackStyle = "All", attackSpeed = 0,
+            poison = "none", slayerTask = false, attributes = emptyList(), weaknesses = listOf("Slash"),
+            elemWeakness = "", quests = emptyList(), hardReqSkills = emptyMap(), reqNotes = emptyList(),
+            suggestedSkills = emptyMap(), recCombat = 120, prayers = emptyList(), mechanics = emptyList(),
+            supplies = emptyList(), summary = "", loadouts = listOf(mixedRanged, setup1)
+        )
+        val db = BossDatabase(2, "2026-12-26T00:00:00Z", "test", emptyMap(), items, listOf(colosseum))
+
+        assertEquals(CombatStyle.MAGIC, StyleGearClassifier.classifyLoadoutStyle(setup1, db))
+        assertTrue(StyleGearClassifier.isHybridLoadout(mixedRanged, db))
+
+        val highPlayer = PlayerProfile(
+            rsn = "Maxed",
+            levels = mapOf("Attack" to 99, "Strength" to 99, "Defence" to 99, "Ranged" to 99, "Magic" to 99, "Hitpoints" to 99)
+        )
+
+        val genRanged = LoadoutGenerator.generate(
+            boss = colosseum,
+            loadout = mixedRanged,
+            db = db,
+            profile = highPlayer,
+            budgetGp = 10_000_000_000L,
+            ownedItemIds = emptySet(),
+            combatStyle = CombatStyle.RANGED
+        )
+        assertEquals("Twisted bow", genRanged.selections[EquipSlot.WEAPON]?.selected?.item?.name)
+        assertEquals("Masori body (f)", genRanged.selections[EquipSlot.BODY]?.selected?.item?.name)
+        assertEquals("Dragon arrow", genRanged.selections[EquipSlot.AMMO]?.selected?.item?.name)
+        assertEquals("Barrows gloves", genRanged.selections[EquipSlot.HANDS]?.selected?.item?.name)
+
+        val tabs = StyleGearClassifier.buildStyleTabs(colosseum, db)
+        assertEquals(setOf(CombatStyle.MELEE, CombatStyle.RANGED, CombatStyle.MAGIC), tabs.keys)
+        val meleeWeps = tabs[CombatStyle.MELEE]!!.first().loadout.slots[EquipSlot.WEAPON]!!.flatten().map { items[it]!!.name }
+        assertTrue(meleeWeps.contains("Scythe of vitur (uncharged)"))
+        assertFalse(meleeWeps.contains("Twisted bow"))
+        assertFalse(meleeWeps.contains("Tumeken's shadow (uncharged)"))
+        val magicWeps = tabs[CombatStyle.MAGIC]!!.first().loadout.slots[EquipSlot.WEAPON]!!.flatten().map { items[it]!!.name }
+        assertTrue(magicWeps.contains("Tumeken's shadow (uncharged)"))
+        assertFalse(magicWeps.contains("Scythe of vitur (uncharged)"))
+        assertFalse(magicWeps.contains("Twisted bow"))
+
+        val obor = colosseum.copy(id = "obor", name = "Obor", members = false, loadouts = emptyList())
+        val oborTabs = StyleGearClassifier.buildStyleTabs(obor, db.copy(bosses = listOf(obor)))
+        assertEquals(setOf(CombatStyle.MELEE, CombatStyle.RANGED, CombatStyle.MAGIC), oborTabs.keys)
+        assertEquals("Rune scimitar", oborTabs[CombatStyle.MELEE]!!.first().loadout.slots[EquipSlot.WEAPON]!!.first().first().let { items[it]!!.name })
+        assertEquals("Maple shortbow", oborTabs[CombatStyle.RANGED]!!.first().loadout.slots[EquipSlot.WEAPON]!!.first().first().let { items[it]!!.name })
+        assertEquals("Staff of earth", oborTabs[CombatStyle.MAGIC]!!.first().loadout.slots[EquipSlot.WEAPON]!!.first().first().let { items[it]!!.name })
+
+        val dragonBoss = colosseum.copy(
+            id = "test_dragon", name = "Test Dragon", attributes = listOf("dragon", "undead"),
+            weaknesses = listOf("Stab"), loadouts = emptyList()
+        )
+        val dragonTabs = StyleGearClassifier.buildStyleTabs(dragonBoss, db.copy(bosses = listOf(dragonBoss)))
+        val meleeT1 = dragonTabs[CombatStyle.MELEE]!!.first().loadout.slots[EquipSlot.WEAPON]!!.first().map { items[it]!!.name }
+        val rangedT1 = dragonTabs[CombatStyle.RANGED]!!.first().loadout.slots[EquipSlot.WEAPON]!!.first().map { items[it]!!.name }
+        val neckT1 = dragonTabs[CombatStyle.RANGED]!!.first().loadout.slots[EquipSlot.NECK]!!.first().map { items[it]!!.name }
+        assertTrue(meleeT1.contains("Dragon hunter lance"))
+        assertTrue(rangedT1.contains("Dragon hunter crossbow"))
+        assertTrue(neckT1.contains("Salve amulet(ei)"))
+    }
 }

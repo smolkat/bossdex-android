@@ -24,6 +24,17 @@ enum class ProgressionTier(val label: String, val shortLabel: String, val rank: 
     }
 }
 
+enum class CombatStyle(val label: String, val shortLabel: String, val colorHex: Long) {
+    MELEE("Melee", "Melee", 0xFFEF4444),
+    RANGED("Ranged", "Ranged", 0xFF22C55E),
+    MAGIC("Magic", "Magic", 0xFF60A5FA);
+
+    companion object {
+        fun fromLabel(label: String): CombatStyle? =
+            entries.firstOrNull { it.label.equals(label, ignoreCase = true) || it.name.equals(label, ignoreCase = true) }
+    }
+}
+
 enum class EquipSlot(val key: String, val label: String, val upgradeWeight: Double) {
     WEAPON("weapon", "Weapon", 3.6),
     NECK("neck", "Neck", 1.8),
@@ -323,9 +334,20 @@ data class SlotSelection(
     val alternatives: List<SlotCandidate>
 )
 
+data class StyleLoadoutVariant(
+    val style: CombatStyle,
+    val label: String,
+    val loadout: GearLoadout,
+    val isCurated: Boolean,
+    val weaknessNote: String = ""
+)
+
 data class GeneratedLoadout(
     val boss: BossData,
     val style: String,
+    val combatStyle: CombatStyle?,
+    val isCurated: Boolean,
+    val weaknessNote: String,
     val selections: Map<EquipSlot, SlotSelection>,
     val totalValueGp: Long,
     val toBuyGp: Long,

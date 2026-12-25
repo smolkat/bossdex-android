@@ -50,7 +50,7 @@ object BossRecommender {
         }
 
         // 3. Pick best combat style label based on player stats & boss loadouts
-        val bestStyle = detectBestStyle(boss, profile)
+        val bestStyle = detectBestStyle(boss, db, profile)
 
         // 4. Compute suggested skill gaps
         val suggestedGaps = mutableListOf<SkillGap>()
@@ -242,20 +242,22 @@ object BossRecommender {
         ReadinessStatus.LOCKED -> 3
     }
 
-    private fun detectBestStyle(boss: BossData, profile: PlayerProfile): String {
-        val available = boss.loadouts.map { it.primaryStyle }.distinct()
-        if (available.isEmpty()) {
-            return if (boss.category == "Skilling") "Skilling" else "Melee"
+    private fun detectBestStyle(boss: BossData, db: BossDatabase, profile: PlayerProfile): String {
+        if (boss.category.equals("Skilling", ignoreCase = true)) return "Skilling"
+        val curatedStyles = boss.loadouts
+            .mapNotNull { StyleGearClassifier.classifyLoadoutStyle(it, db) }
+            .distinct()
+        if (curatedStyles.isEmpty()) {
+            return StyleGearClassifier.recommendedStyle(boss, db, profile).label
         }
-        if (available.size == 1) return available.first()
-        if (!profile.isImported) return available.first()
+        if (curatedStyles.size == 1) return curatedStyles.first().label
+        if (!profile.isImported) return curatedStyles.first().label
 
         val styleScore = mapOf(
-            "Melee" to (profile.levelOf("Attack") + profile.levelOf("Strength")) / 2.0,
-            "Ranged" to profile.levelOf("Ranged").toDouble(),
-            "Magic" to profile.levelOf("Magic").toDouble(),
-            "Hybrid" to profile.combatLevel * 0.75
+            CombatStyle.MELEE to (profile.levelOf("Attack") + profile.levelOf("Strength")) / 2.0,
+            CombatStyle.RANGED to profile.levelOf("Ranged").toDouble(),
+            CombatStyle.MAGIC to profile.levelOf("Magic").toDouble()
         )
-        return available.maxByOrNull { styleScore[it] ?: 0.0 } ?: available.first()
+        return (curatedStyles.maxByOrNull { styleScore[it] ?: 0.0 } ?: curatedStyles.first()).label
     }
 }

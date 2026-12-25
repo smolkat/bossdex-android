@@ -7,6 +7,7 @@ import com.smolkat.bossdex.core.BossData
 import com.smolkat.bossdex.core.BossDatabase
 import com.smolkat.bossdex.core.BossEvaluation
 import com.smolkat.bossdex.core.BossRecommender
+import com.smolkat.bossdex.core.CombatStyle
 import com.smolkat.bossdex.core.DpsCalc
 import com.smolkat.bossdex.core.DpsOptions
 import com.smolkat.bossdex.core.DpsResult
@@ -17,6 +18,8 @@ import com.smolkat.bossdex.core.LoadoutGenerator
 import com.smolkat.bossdex.core.PlayerProfile
 import com.smolkat.bossdex.core.PrayerTier
 import com.smolkat.bossdex.core.PrayerUnlock
+import com.smolkat.bossdex.core.StyleGearClassifier
+import com.smolkat.bossdex.core.StyleLoadoutVariant
 import com.smolkat.bossdex.core.UpgradeRecommendation
 import java.util.concurrent.Executors
 
@@ -63,6 +66,9 @@ class AppController(private val context: Context) {
         private set
 
     var selectedBossId: String = store.selectedBossId
+        private set
+
+    var selectedCombatStyle: CombatStyle = CombatStyle.MELEE
         private set
 
     var selectedLoadoutStyleIdx: Int = 0
@@ -129,6 +135,9 @@ class AppController(private val context: Context) {
                 if (db.bossById(selectedBossId) == null && db.bosses.isNotEmpty()) {
                     selectedBossId = db.bosses.firstOrNull { it.id == "vorkath" }?.id ?: db.bosses.first().id
                 }
+                selectedBoss()?.let { b ->
+                    selectedCombatStyle = StyleGearClassifier.recommendedStyle(b, loaded, profile)
+                }
                 isReady = true
                 notifyChanged()
             }
@@ -141,13 +150,28 @@ class AppController(private val context: Context) {
         cachedEvals.firstOrNull { it.boss.id == bossId }
 
     fun selectedBoss(): BossData? =
-        db.bossById(selectedBossId) ?: db.bosses.firstOrNull { it.loadouts.isNotEmpty() }
+        db.bossById(selectedBossId) ?: db.bosses.firstOrNull { StyleGearClassifier.isCombatGearBoss(it) }
 
-    fun selectBossForLoadout(bossId: String, styleIdx: Int = 0) {
+    fun styleTabsFor(boss: BossData): Map<CombatStyle, List<StyleLoadoutVariant>> =
+        StyleGearClassifier.buildStyleTabs(boss, db)
+
+    fun selectBossForLoadout(bossId: String, styleIdx: Int = -1) {
         selectedBossId = bossId
-        selectedLoadoutStyleIdx = styleIdx.coerceAtLeast(0)
         store.selectedBossId = bossId
+        val boss = db.bossById(bossId)
+        if (boss != null && StyleGearClassifier.isCombatGearBoss(boss)) {
+            selectedCombatStyle = StyleGearClassifier.recommendedStyle(boss, db, profile)
+        }
+        selectedLoadoutStyleIdx = styleIdx.coerceAtLeast(0)
         notifyChanged()
+    }
+
+    fun selectCombatStyle(style: CombatStyle) {
+        if (selectedCombatStyle != style) {
+            selectedCombatStyle = style
+            selectedLoadoutStyleIdx = 0
+            notifyChanged()
+        }
     }
 
     fun selectLoadoutStyle(styleIdx: Int) {
@@ -207,7 +231,7 @@ class AppController(private val context: Context) {
     fun currentDps(loadout: GeneratedLoadout? = currentLoadout()): DpsResult? {
         val gen = loadout ?: return null
         val equipped = gen.selections.mapValues { it.value.selected.item }
-        return DpsCalc.calculate(gen.boss, gen.style, equipped, profile, currentDpsOptions())
+        return DpsCalc.calculate(gen.boss, gen.combatStyle?.label ?: gen.style, equipped, profile, currentDpsOptions())
     }
 
     fun currentUpgradeRankings(loadout: GeneratedLoadout? = currentLoadout()): List<UpgradeRecommendation> {
@@ -255,8 +279,8 @@ class AppController(private val context: Context) {
         notifyToast(if (added > 0) "Marked $added items as Owned!" else "All equipped items already owned.")
     }
 
-    fun overrideSlot(bossId: String, style: String, slot: EquipSlot, itemId: Int?) {
-        val key = "$bossId|$style"
+    fun overrideSlot(bossId: String, styleKey: String, slot: EquipSlot, itemId: Int?) {
+        val key = "$bossId|$styleKey"
         val map = slotOverrides.getOrPut(key) { mutableMapOf() }
         if (itemId == null) {
             map.remove(slot)
@@ -268,15 +292,40 @@ class AppController(private val context: Context) {
         notifyChanged()
     }
 
-    fun clearOverrides(bossId: String, style: String) {
-        slotOverrides.remove("$bossId|$style")
+    fun clearOverrides(bossId: String, styleKey: String) {
+        slotOverrides.remove("$bossId|$styleKey")
         store.saveSlotOverrides(slotOverrides)
         notifyChanged()
         notifyToast("Reset slot locks to Auto.")
     }
 
+    fun currentStyleKey(gen: GeneratedLoadout): String =
+        gen.combatStyle?.let { "${it.label}:${gen.style}" } ?: gen.style
+
     fun currentLoadout(): GeneratedLoadout? {
         val boss = selectedBoss() ?: return null
+        if (StyleGearClassifier.isCombatGearBoss(boss)) {
+            val tabs = StyleGearClassifier.buildStyleTabs(boss, db)
+            val variants = tabs[selectedCombatStyle] ?: tabs.values.firstOrNull() ?: return null
+            if (variants.isEmpty()) return null
+            val safeIdx = selectedLoadoutStyleIdx.coerceIn(0, variants.lastIndex)
+            val variant = variants[safeIdx]
+            val styleKey = "${variant.style.label}:${variant.loadout.style}"
+            val overrides = slotOverrides["${boss.id}|$styleKey"] ?: emptyMap()
+            return LoadoutGenerator.generate(
+                boss = boss,
+                loadout = variant.loadout,
+                db = db,
+                profile = profile,
+                budgetGp = budgetGp,
+                ownedItemIds = ownedItemIds,
+                slotOverrides = overrides,
+                respectLevels = respectLevels,
+                combatStyle = variant.style,
+                isCurated = variant.isCurated,
+                weaknessNote = variant.weaknessNote
+            )
+        }
         if (boss.loadouts.isEmpty()) return null
         val safeIdx = selectedLoadoutStyleIdx.coerceIn(0, boss.loadouts.lastIndex)
         val lo = boss.loadouts[safeIdx]

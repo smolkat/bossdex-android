@@ -15,6 +15,7 @@ import com.smolkat.bossdex.core.BossDrop
 import com.smolkat.bossdex.core.CombatCalc
 import com.smolkat.bossdex.core.DropKind
 import com.smolkat.bossdex.core.ReadinessStatus
+import com.smolkat.bossdex.core.StyleGearClassifier
 import com.smolkat.bossdex.data.AppController
 
 class BossDetailScreen(
@@ -177,7 +178,7 @@ class BossDetailScreen(
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, UiTheme.dp(context, 12f), 0, UiTheme.dp(context, 14f))
         }
-        if (boss.loadouts.isNotEmpty()) {
+        if (StyleGearClassifier.isCombatGearBoss(boss) || boss.loadouts.isNotEmpty()) {
             actions.addView(
                 UiTheme.pillButton(context, "GearDex", palette, primary = true) { onOpenLoadout(boss.id) },
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f).apply {
