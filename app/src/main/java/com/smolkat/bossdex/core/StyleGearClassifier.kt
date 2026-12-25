@@ -925,10 +925,9 @@ object StyleGearClassifier {
         val tiersBySlot = fallbackSlotTiers(boss, style, nameToId)
         val slots = linkedMapOf<EquipSlot, List<List<Int>>>()
         for (slot in DISPLAY_SLOT_ORDER) {
-            val tiers = tiersBySlot[slot] ?: continue
-            if (tiers.isNotEmpty()) {
-                // Inject iconic dragon/demon/undead items into T1 when applicable
-                val boosted = applyBossBaneBoosts(slot, style, boss, tiers, nameToId)
+            val tiers = tiersBySlot[slot] ?: emptyList()
+            val boosted = applyBossBaneBoosts(slot, style, boss, tiers, nameToId)
+            if (boosted.isNotEmpty()) {
                 slots[slot] = boosted
             }
         }
