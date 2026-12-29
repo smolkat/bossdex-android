@@ -1,3 +1,7 @@
+> [!WARNING]
+> **DEPRECATED & MOVED:** This repository has been merged into **[osrs-companion-android](https://github.com/smolkat/osrs-companion-android)** (merged in v1.0.0).
+> It is archived and read-only. Please follow active development and downloads in the new repository.
+
 # BossDex — OSRS Bossing Companion
 
 Ultra-lightweight, zero-runtime-dependency native Android companion app for Old School RuneScape bossing, built in pure Kotlin (`android.useAndroidX=false`) with R8 minification.
